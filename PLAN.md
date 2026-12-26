@@ -192,9 +192,16 @@ Du wählst einmal deine Tarife, zum Beispiel „EWE Go" und „EnBW M". Die App 
 | Tarif | Eigene Säulen | Fremde Säulen | Grundgebühr | Stand |
 |---|---|---|---|---|
 | EWE Go | 0,52 €/kWh | 0,62 €/kWh; ab 4 Std. 0,10 €/min, höchstens 24 € | keine | [Anbieterseite](https://www.ewe-go.de/ladetarif), geprüft 26.12.2026 |
-| EnBW S | 0,54 €/kWh | je nach Betreiber etwa 0,54 bis 0,89 €/kWh | keine | nur aus Suchergebnissen, **noch zu prüfen** |
-| EnBW M | 0,44 €/kWh | wie oben, noch zu prüfen | 5,99 €/Monat | noch zu prüfen |
-| EnBW L | 0,37 €/kWh | wie oben, noch zu prüfen | 11,99 €/Monat | noch zu prüfen |
+| EnBW S | 0,54 €/kWh | je nach Betreiber 0,54 bis 0,89 €/kWh | keine | [Anbieterseite](https://www.enbw.com/elektromobilitaet/produkte/ladetarife), geprüft 26.12.2026 |
+| EnBW M | 0,44 €/kWh | wie EnBW S | 5,99 €/Monat | wie EnBW S |
+| EnBW L | 0,37 €/kWh | wie EnBW S | 11,99 €/Monat | wie EnBW S |
+
+EnBW berechnet in allen drei Tarifen an eigenen und fremden Säulen ab 4 Std. 0,10 €/min, höchstens 12 €. Die Preise stehen auf der Seite nur in Bildern. Für fremde Säulen nennt dieselbe Seite an anderen Stellen auch 0,56 und 0,59 € als Untergrenze; übernommen ist die Angabe aus der Preistabelle.
+
+**Wie gut die Kennung den Betreiber verrät (26.12.2026)**
+
+- Live-Daten: In je 450 Stationen trugen alle 1.440 Ladepunkte von EWE Go `DEEWE` und alle 1.671 von EnBW `DEEBW`.
+- Register: In Oldenburg (12 km) und Stuttgart (5 km) hatten 622 von rund 1.080 Ladepunkten nur eine Ersatzkennung (`BNETZA…`). Dort bleibt der Preis unbekannt, ebenso bei den wenigen Kennungen in anderer Form.
 
 **Regeln**
 
