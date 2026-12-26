@@ -69,8 +69,10 @@ Operator                Station                   ChargePoint             Connec
                     ┌───────── app ─────────┐          steckt alles zusammen
                     ▼           ▼           ▼
                 ui-phone     ui-car    source-ocpdb    austauschbar
-                    │           │      source-tariffs
-                    └─────┬─────┘           │
+                    └─────┬─────┘      source-tariffs
+                          ▼                 │
+                       ui-map               │          gemeinsame Karte
+                          │                 │
                           ▼                 │
                     presentation            │          gemeinsamer Zustand, Wortlaut
                           └───────┬─────────┘
@@ -84,8 +86,9 @@ Operator                Station                   ChargePoint             Connec
 | `source-ocpdb` | holt OCPDB-Daten und übersetzt sie in unsere Begriffe | `domain` | nein |
 | `source-tariffs` | liest die mitgelieferte Tarifliste (`tariffs.json`); noch nicht in `app` eingesteckt | `domain` | nein |
 | `presentation` | hält die Lage aktuell, enthält alle gemeinsamen Formulierungen | `domain` | nein |
-| `ui-phone` | Handy-Oberfläche mit Compose | `presentation` | ja |
-| `ui-car` | Android-Auto-Oberfläche | `presentation` | ja |
+| `ui-map` | Karte mit Markierungen, eigenem Standort und Quellenangabe; einziger Ort, der MapLibre und den Kartenanbieter kennt | `presentation` | ja |
+| `ui-phone` | Handy-Oberfläche mit Compose | `presentation`, `ui-map` | ja |
+| `ui-car` | Android-Auto-Oberfläche | `presentation`, `ui-map` | ja |
 | `app` | verbindet die Bausteine, liefert den Standort | alle | ja |
 
 **Die Noppen** sind `StationSource`, `PositionSource` und `TariffSource`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
@@ -93,7 +96,7 @@ Operator                Station                   ChargePoint             Connec
 ### Regeln
 
 1. Pfeile zeigen nur nach unten. Gradle erzwingt das: Was nicht als Abhängigkeit eingetragen ist, lässt sich nicht benutzen.
-2. Bausteine auf gleicher Höhe kennen sich nicht. Handy und Auto teilen nur `presentation`.
+2. Bausteine auf gleicher Höhe kennen sich nicht. Handy und Auto teilen nur `presentation` und `ui-map`.
 3. OCPDB-Wörter wie `OUTOFORDER` kommen außerhalb von `source-ocpdb` nicht vor.
 4. Oberflächen rechnen und urteilen nicht, sie zeigen nur an.
 5. Ein neuer Baustein entsteht erst, wenn er gebraucht wird, nicht auf Vorrat.
@@ -106,7 +109,7 @@ Operator                Station                   ChargePoint             Connec
 | Warteprognose | Regel in `domain`, neuer Anschluss für die Statistikdatei, neuer Baustein `source-statistics` |
 | Empfehlung „Warten" | weitere Art von `Recommendation` in `domain` |
 | Weitere Datenquelle | neuer Baustein neben `source-ocpdb` |
-| Eigene Karte | in `ui-phone` und `ui-car`; ein gemeinsamer Baustein erst bei echter Überschneidung |
+| Anderer Kartenanbieter | `BaseMap` in `ui-map` |
 
 ## 3. Festlegungen
 
@@ -118,7 +121,7 @@ Operator                Station                   ChargePoint             Connec
 - **Unbekannter Status steht hinten:** Stationen, deren passende Ladepunkte alle unklar sind, kommen nach allen anderen, jeweils nach Entfernung. Im Auto erscheinen sie deshalb nur, wenn noch Zeilen frei sind.
 - **Dichte Gegenden:** Erst zählen, dann den Umkreis auf rund 250 Einträge verkleinern. Über 490 Einträgen begrenzt OCPDB die Abrufe. Gemeldet wird das tatsächlich abgedeckte Gebiet.
 - **Haupt-Thread frei halten:** Lesen und Bewerten laufen im Hintergrund. Android Auto meldet sonst „App reagiert nicht".
-- **Datenschutz:** Nur der auf rund 100 m gerundete Standort geht an OCPDB.
+- **Datenschutz:** Nur der auf rund 100 m gerundete Standort geht an OCPDB. Der Kartenanbieter bekommt keinen Standort, erfährt aber über die geladenen Kacheln die gezeigte Gegend und wie jeder Server die IP-Adresse.
 - **Ausfall:** Der letzte Stand bleibt sichtbar, nach fünf Minuten aber ohne Empfehlung.
 - **Stehengebliebene Quelle:** Ist der letzte Stand einer Quelle zu alt, übersetzt `source-ocpdb` ihre Ladepunkte als „nicht gemeldet" (`OcpdbDeliveries`). Bewertet wird je Quelle, eine Station aus zwei Quellen kann also teils bekannt sein. `domain` braucht dafür keinen neuen Begriff: Was dort als frei oder belegt ankommt, stammt aus einer Quelle, die noch liefert.
 - **Wie lange eine Quelle schweigen darf:** ab 1.000 Einträgen 15 Minuten, bei halb so vielen doppelt so lange, höchstens 24 Stunden. OCPDB nennt nämlich meist die Veröffentlichung der letzten Lieferung, und viele Quellen liefern nur bei Änderungen. Ein großes Netz schweigt nie lange, eines mit drei Standorten schon. Die Werte sind aus einer Stichprobe abgeleitet und gesetzt, Begründung in [PLAN.md](PLAN.md), Abschnitt 2.
@@ -127,10 +130,14 @@ Operator                Station                   ChargePoint             Connec
 - **Unplausible Belegung:** An Schnellladern gilt eine Belegung über vier Stunden als unklar. Der Wert ist gesetzt, nicht gemessen.
 - **Reihenfolge im Auto:** Im Stand ändern automatische Updates nur Texte. Neu sortiert wird nach 5 km Fahrt, wenn du an der ersten Station vorbei bist oder sie wegfällt, und um Lücken zu füllen (`PinnedOrder`).
 - **Vorbei** heißt: Die Station ist über 1 km weg und du entfernst dich von ihr (`DrivenTrack`). Sie rückt im Auto ganz ans Ende, auch hinter Stationen mit unbekanntem Status, und wird dort nicht mehr empfohlen.
-- **Schrittgrenze:** Android Auto erlaubt fünf Schritte. Meldet es freie Aktualisierungen (`isAppDrivenRefreshEnabled`), zählt neu sortieren nicht dazu. Sonst füllt sich die Liste nur einmal auf, wenn der erste Abruf samt Register fertig ist, und ändert sich insgesamt höchstens zweimal von allein. So bleibt mindestens eine Sortierung für die Fahrt. Danach bittet sie mit „Aktualisieren ↻" um einen Druck auf die Schaltfläche. Der zählt nie als Schritt.
+- **Schrittgrenze:** Android Auto erlaubt fünf Schritte. Meldet es freie Aktualisierungen (`isAppDrivenRefreshEnabled`), zählt neu sortieren nicht dazu. Sonst füllt sich die Liste nur einmal auf, wenn der erste Abruf samt Register fertig ist, und ändert sich insgesamt höchstens zweimal von allein. So bleibt mindestens eine Sortierung für die Fahrt. Danach bittet sie mit „Aktualisieren ↻" um einen Druck auf die Schaltfläche. Der kostet nie einen Schritt: Neben der eigenen Karte führt er ohne freie Aktualisierung kurz über `RefreshScreen`, denn nach einem „Zurück" darf die Liste beliebig anders aussehen.
 - **Eigene oder fremde Säule:** Das entscheidet nur das Betreiberkürzel, nie der Betreibername. Ohne Kürzel, etwa bei Ersatzkennungen aus dem Register, ist der Preis unbekannt.
 - **Günstigster Preis:** Ein sicher geltender Preis geht vor „falls Partner", danach zählt bei Spannen die Obergrenze. Was günstiger sein könnte, steht in `maybeCheaper`. Grundgebühr und Zeitgebühr fließen nicht in den Vergleich ein.
 - **Geld** steht in ganzen Cent und brutto (`Money`). Ein fehlender Preis ist `null`, nie 0.
+- **Karte zeigt die Liste:** Beide Karten bekommen einen `MapContent` aus derselben Lage wie die Liste und holen selbst keine Stationen. Im Auto tragen Zeile und Markierung dieselbe Nummer. Der eigene Standort ist der, auf den sich die Entfernungen beziehen, er springt also mit jedem Abruf weiter.
+- **Status hat eine Form:** frei = voller Kreis, belegt = Quadrat, außer Betrieb = Raute, unbekannt = hohler, gestrichelter Kreis (`MarkerStatus`). Farbe kommt nur dazu.
+- **Karte im Auto ab Car-API 7:** `MapWithContentTemplate` mit unserer Karte neben der Liste. Ältere Versionen zeigen Googles Listenkarte (`PlaceListMapTemplate`) mit denselben Zeilen.
+- **Karte ohne Netz:** Lädt der Kartenstil nicht binnen fünf Sekunden, stehen die Markierungen auf leerem Grund. Der nächste neue Datenstand löst einen neuen Versuch aus.
 - **Sprache:** Code auf Englisch, Kommentare, Tests und Oberfläche auf Deutsch.
 
 ## 4. Bauen und testen
