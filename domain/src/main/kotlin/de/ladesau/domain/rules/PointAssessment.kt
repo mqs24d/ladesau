@@ -11,8 +11,19 @@ import java.time.Instant
 public sealed interface PointAssessment {
     public data object Free : PointAssessment
 
-    /** [elapsed] ist die bisherige Belegung, `null` wenn der Beginn nicht gemeldet ist. */
-    public data class Occupied(val reason: OccupiedReason, val elapsed: Duration?) : PointAssessment
+    /** Belegt, egal ob üblich oder auffällig lange. */
+    public sealed interface Occupied : PointAssessment {
+        /** Bisherige Belegung, `null` wenn der Beginn nicht gemeldet ist. */
+        public val elapsed: Duration?
+
+        public data class Normal(val reason: OccupiedReason, override val elapsed: Duration?) : Occupied
+
+        /**
+         * Ladesau: eine Belegung an einem Schnelllader, die deutlich länger dauert, als das Laden dort
+         * brauchen sollte. Gemeint ist die Belegung, nicht die Person. Ob noch Strom fließt, ist offen.
+         */
+        public data class Overstay(override val elapsed: Duration) : Occupied
+    }
 
     public data object OutOfService : PointAssessment
 
@@ -22,10 +33,21 @@ public sealed interface PointAssessment {
 
 internal val FAST_CHARGING: Power = Power.kilowatts(50)
 
-/** Länger lädt an einem Schnelllader praktisch niemand. An langsamen Punkten wird über Nacht geparkt. */
-private val LONGEST_PLAUSIBLE_FAST_CHARGE: Duration = Duration.ofHours(4)
+/** Ab dieser Leistung sollte das Laden besonders schnell gehen. */
+private val VERY_FAST_CHARGING: Power = Power.kilowatts(150)
 
-public fun ChargePoint.assess(now: Instant): PointAssessment {
+/** Länger steht an einem Schnelllader praktisch niemand, dann hängt fast sicher die Meldung. */
+private val LONGEST_PLAUSIBLE_FAST_CHARGE: Duration = Duration.ofHours(24)
+
+/** Ab wann eine Belegung eine Ladesau ist. `null` heißt nie: An langsamen Punkten wird über Nacht geparkt. */
+private fun overstayAfter(power: Power?): Duration? = when {
+    power == null || power < FAST_CHARGING -> null
+    power < VERY_FAST_CHARGING -> Duration.ofMinutes(90)
+    else -> Duration.ofMinutes(60)
+}
+
+/** @param isFresh ob die Meldung noch aktuell ist. Aus altem Stand schließen wir auf keine Ladesau. */
+public fun ChargePoint.assess(now: Instant, isFresh: Boolean): PointAssessment {
     // Uhren von Handy und Quelle können leicht abweichen, negative Dauern gibt es aber nicht.
     val elapsed = status.since?.let { Duration.between(it, now).coerceAtLeast(Duration.ZERO) }
     return when (val state = status.state) {
@@ -33,11 +55,12 @@ public fun ChargePoint.assess(now: Instant): PointAssessment {
         PointState.OutOfService -> PointAssessment.OutOfService
         PointState.NotReported -> PointAssessment.Unclear(implausiblyOccupiedFor = null)
         is PointState.Occupied -> {
-            val isFast = maxPower?.let { it >= FAST_CHARGING } ?: false
-            if (isFast && elapsed != null && elapsed > LONGEST_PLAUSIBLE_FAST_CHARGE) {
-                PointAssessment.Unclear(implausiblyOccupiedFor = elapsed)
-            } else {
-                PointAssessment.Occupied(state.reason, elapsed)
+            val limit = overstayAfter(maxPower)
+            when {
+                limit == null || elapsed == null -> PointAssessment.Occupied.Normal(state.reason, elapsed)
+                elapsed > LONGEST_PLAUSIBLE_FAST_CHARGE -> PointAssessment.Unclear(implausiblyOccupiedFor = elapsed)
+                elapsed >= limit && isFresh && state.reason != OccupiedReason.RESERVED -> PointAssessment.Occupied.Overstay(elapsed)
+                else -> PointAssessment.Occupied.Normal(state.reason, elapsed)
             }
         }
     }

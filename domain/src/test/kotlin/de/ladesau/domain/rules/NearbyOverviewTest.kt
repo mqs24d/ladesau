@@ -34,17 +34,27 @@ class NearbyOverviewTest {
         assertNull(overview(station("1", point("A")), takenAt = minutesAgo(6)).recommendation)
     }
 
-    @Test fun `tagelang belegter Schnelllader ist unklar, langsamer Punkt nicht`() {
-        val since = NOW.minus(Duration.ofHours(9))
-        assertEquals(PointAssessment.Unclear(Duration.ofHours(9)), point("A", CHARGING, since).assess(NOW))
-        assertEquals(
-            PointAssessment.Occupied(OccupiedReason.CHARGING, Duration.ofHours(9)),
-            point("A", CHARGING, since, kilowatts = 22).assess(NOW),
-        )
+    @Test fun `eine Ladesau zählt als belegt und stört nur, wenn nichts Passendes frei ist`() {
+        val blocked = overview(station("1", point("A", CHARGING, minutesAgo(70)), point("B", CHARGING, minutesAgo(110)))).stations.single()
+        assertEquals(Availability(free = 0, occupied = 2, outOfService = 0, unclear = 0), blocked.availability)
+        assertEquals("die längste", Duration.ofMinutes(110), blocked.longestOverstay)
+
+        val open = overview(station("1", point("A", CHARGING, minutesAgo(70)), point("B"))).stations.single()
+        assertNull(open.longestOverstay)
+        assertTrue("am Ladepunkt bleibt sie", open.points.any { it.assessment is PointAssessment.Occupied.Overstay })
+
+        val onlySlowFree = overview(
+            station("1", point("A", CHARGING, minutesAgo(70)), point("B", kilowatts = 22, plug = PlugType.TYPE_2)),
+        ).stations.single()
+        assertEquals("ein freier langsamer Punkt hilft dir nicht", Duration.ofMinutes(70), onlySlowFree.longestOverstay)
     }
 
-    @Test fun `vorgehende Uhr der Quelle ergibt null Minuten`() {
-        assertEquals(PointAssessment.Occupied(OccupiedReason.CHARGING, Duration.ZERO), point("A", CHARGING, NOW.plusSeconds(30)).assess(NOW))
+    @Test fun `aus altem Stand wird keine Ladesau`() {
+        val point = point("A", CHARGING, minutesAgo(70))
+        assertNotNull(overview(station("1", point), takenAt = minutesAgo(5)).stations.single().longestOverstay)
+        val old = overview(station("1", point), takenAt = minutesAgo(6)).stations.single()
+        assertNull(old.longestOverstay)
+        assertEquals(PointAssessment.Occupied.Normal(OccupiedReason.CHARGING, Duration.ofMinutes(70)), old.points.single().assessment)
     }
 
     @Test fun `ohne bekannten Status hinter allen anderen und nie empfohlen`() {

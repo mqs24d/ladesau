@@ -146,9 +146,7 @@ private fun StationCard(nearby: NearbyStation, label: String?, onOpen: (StationI
                 )
                 Text("${Wording.distance(nearby.distance)} · ${Wording.power(nearby.maxPower)}", color = colors.onSurfaceVariant)
             }
-            if (nearby.availability.free == 0) {
-                Wording.longestOccupied(nearby.points)?.let { Text(it, color = colors.onSurfaceVariant) }
-            }
+            Wording.longestOccupied(nearby)?.let { Text(it, color = colors.onSurfaceVariant) }
         }
     }
 }

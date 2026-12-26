@@ -156,7 +156,7 @@ Die Lücke ist also: **Belegungsdauer je Ladepunkt, Warteprognose und eigener Pr
 **Regeln:**
 
 - Meldet der Betreiber eine echte Restzeit, hat sie Vorrang.
-- Belegungen, die für die Leistungsklasse unplausibel lang sind, gelten als „Status unsicher" und zählen nicht mit.
+- Belegungen, die unplausibel lang sind (am Schnelllader über 24 Stunden), gelten als „Status unsicher" und zählen nicht mit.
 - AC-Punkte (bis 22 kW) bekommen nur „belegt seit". Dort wird oft über Nacht geparkt.
 - Ein kurzer Wechsel unter 2 Minuten gilt nicht als neuer Ladevorgang.
 - Hinweis in der App: Wartende Autos sind in den Daten nicht sichtbar.
@@ -263,7 +263,7 @@ EnBW berechnet in allen drei Tarifen an eigenen und fremden Säulen ab 4 Std. 0,
 - Beobachten: Meldung, sobald an der gewählten Station etwas frei wird
 - Favoriten
 - Weitere Tarife
-- Schweinchen-Symbol für auffällig lange Ladungen ([Issue 4](https://github.com/mqs24d/ladesau/issues/4))
+- „🐷 Ladesau" für auffällig lange Belegungen an Schnellladern (gebaut, [Issue 4](https://github.com/mqs24d/ladesau/issues/4))
 
 **Ideen für später**
 - Prognose für den Ankunftszeitpunkt statt für jetzt

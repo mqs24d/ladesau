@@ -22,7 +22,7 @@ public data class NearbyOverview(
     val takenAt: Instant,
 ) {
     public companion object {
-        /** Auf älteren Stand gründen wir keine Empfehlung mehr. */
+        /** Auf älteren Stand gründen wir keine Empfehlung und keine Ladesau mehr. */
         public val MAX_AGE_FOR_ADVICE: Duration = Duration.ofMinutes(5)
 
         public fun of(
@@ -31,10 +31,10 @@ public data class NearbyOverview(
             need: ChargingNeed,
             now: Instant,
         ): NearbyOverview {
-            val stations = StationAssembler.assemble(snapshot.stations)
-                .mapNotNull { NearbyStation.of(it, position, need, now) }
-                .sortedWith(compareBy({ !it.availability.isKnown }, { it.distance }))
             val isFresh = Duration.between(snapshot.takenAt, now) <= MAX_AGE_FOR_ADVICE
+            val stations = StationAssembler.assemble(snapshot.stations)
+                .mapNotNull { NearbyStation.of(it, position, need, now, isFresh) }
+                .sortedWith(compareBy({ !it.availability.isKnown }, { it.distance }))
             return NearbyOverview(
                 stations = stations,
                 recommendation = if (isFresh) recommend(stations) else null,
@@ -54,15 +54,19 @@ public data class NearbyStation(
     val availability: Availability = Availability.of(points.map { it.assessment })
     val maxPower: Power = points.mapNotNull { it.point.maxPower }.max()
 
+    /** Dauer der längsten Ladesau, wenn sie stört: Solange ein passender Platz frei ist, `null`. */
+    val longestOverstay: Duration? =
+        if (availability.free > 0) null else points.mapNotNull { (it.assessment as? PointAssessment.Occupied.Overstay)?.elapsed }.maxOrNull()
+
     public companion object {
         /** `null`, wenn die Station keinen passenden Ladepunkt hat. */
-        public fun of(station: Station, position: GeoPoint, need: ChargingNeed, now: Instant): NearbyStation? {
+        public fun of(station: Station, position: GeoPoint, need: ChargingNeed, now: Instant, isFresh: Boolean): NearbyStation? {
             val suitable = station.chargePoints.filter(need::isMetBy)
             if (suitable.isEmpty()) return null
             return NearbyStation(
                 station = station,
                 distance = position.distanceTo(station.position),
-                points = suitable.map { AssessedPoint(it, it.assess(now)) },
+                points = suitable.map { AssessedPoint(it, it.assess(now, isFresh)) },
             )
         }
     }

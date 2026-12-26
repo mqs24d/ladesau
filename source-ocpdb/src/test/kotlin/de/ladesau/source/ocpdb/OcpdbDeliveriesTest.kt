@@ -92,6 +92,16 @@ class OcpdbDeliveriesTest {
         assertNull(overview.recommendation)
     }
 
+    @Test fun `aus einer stehengebliebenen Quelle kommt keine Ladesau`() = runTest {
+        delivered += mapOf("datex2_enbw" to minutesAgo(300), "datex2_ewe" to now)
+        locations = listOf(
+            location("datex2_enbw", evse("DEEBWE1", minutesAgo(400), "CHARGING")),
+            location("datex2_ewe", evse("DEEWEE1", minutesAgo(400), "CHARGING"), north = 0.01),
+        )
+        val overstays = look().overview().stations.associate { it.station.operator.name to it.longestOverstay }
+        assertEquals(mapOf("EWE Go" to Duration.ofMinutes(400), "EnBW" to null), overstays)
+    }
+
     @Test fun `gleiche Daten werden empfohlen, solange die Quelle liefert`() = runTest {
         delivered["datex2_enbw"] = minutesAgo(10)
         locations = listOf(location("datex2_enbw", evse("DEEBWE1", minutesAgo(301))))
