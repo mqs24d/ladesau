@@ -60,6 +60,20 @@ Schwächen:
 - **Abruflimit:** Abfragen mit 500 oder mehr Einträgen oder mit Blättern (`offset`) sind je Nutzer begrenzt. Kleinere Umkreisabfragen liefen im Test ohne Einschränkung. Die App bleibt deshalb unter 500 Einträgen.
 - **Nutzungsbedingungen:** Für diese API habe ich keine konkreten Regeln gefunden. Vor einer Veröffentlichung beim Betreiber nachfragen. Einige Quellen verlangen Namensnennung (CC BY).
 
+### Stehengebliebene Quellen (26.12.2026)
+
+OCPDB führt eine Quelle auch dann als `ACTIVE`, wenn sie seit Stunden nichts Neues hat. Der Endpunkt `sources` nennt aber `realtime_data_updated_at`. Laut [Quelltext](https://github.com/binary-butterfly/ocpdb/blob/HEAD/docs/import_datex.md) ist das bei den DATEX-Quellen die Veröffentlichung der letzten Lieferung, bei einigen anderen der letzte Abruf. Es ist nie die letzte Statusänderung, bleibt aber stehen, wenn eine Quelle nur Änderungen liefert und sich nichts ändert.
+
+| Quelle | Einträge | Rückstand gegen 17:25 Uhr UTC | Jüngste Statusänderung | Deutung |
+|---|---|---|---|---|
+| EnBW | 2.484 | 5 Std. 17 min | passt zum Stand | hängt hinterher; der Stand bewegte sich langsam und sprang auch zurück |
+| Tesla | 335 | 3 Std. 5 min | passt zum Stand | hängt hinterher, der Stand bewegte sich langsam |
+| Inergia | 3 | 4 Std. 40 min | am Vortag | wahrscheinlich nur ruhig: fünf Ladepunkte, alle frei |
+| Neckarbogen | 24 | unter 1 min | 7 Std. vorher | ruhig, Stand trotzdem frisch, weil OCPDB hier den Abruf einträgt |
+| übrige | 9 bis 19.877 | höchstens 2 min | wenige Minuten | liefert |
+
+Eine feste Grenze von 15 Minuten hätte Inergia fälschlich aussortiert. Deshalb hängt sie von der Größe der Quelle ab. Für große Quellen reichen 15 Minuten: EnBW lag früher auch im Normalbetrieb rund 10 Minuten zurück. Nicht gemessen ist, wie lange mittelgroße Quellen nachts schweigen.
+
 ### Geprüft: zwei Schnittstellen von bund.dev (26.12.2026)
 
 | Schnittstelle | Ergebnis | Rolle in der App |

@@ -8,6 +8,7 @@ import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.annotations.RequiresCarApi
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
 import de.ladesau.presentation.NearbyStations
 import kotlinx.coroutines.launch
 
@@ -26,6 +27,8 @@ internal class RefreshScreen(
 ) : Screen(carContext) {
     init {
         lifecycleScope.launch {
+            // Der Abruf kann fertig sein, bevor der Bildschirm auf dem Stapel liegt. Dann bliebe finish() ohne Wirkung.
+            lifecycle.withStarted {}
             nearby.refresh(force = true)
             onRefreshed()
             finish()

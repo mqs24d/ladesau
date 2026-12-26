@@ -34,6 +34,12 @@ class StationAssemblerTest {
         assertEquals(CHARGING, result.single().chargePoints.single().status.state)
     }
 
+    @Test fun `ohne Zeitpunkt geht ein gemeldeter Zustand vor nicht gemeldet`() {
+        val silent = station("1", point("DEEWEE1", PointState.NotReported))
+        val reporting = station("2", point("DEEWEE1", CHARGING))
+        assertEquals(CHARGING, StationAssembler.assemble(listOf(silent, reporting)).single().chargePoints.single().status.state)
+    }
+
     @Test fun `gleiche Adresse desselben Betreibers ist auch bei größerem Abstand eine Station`() {
         fun atWeg(id: String, meters: Double, street: String) =
             station(id, point("P$id"), metersNorth = meters).copy(address = Address(street, "26121", "Oldenburg"))

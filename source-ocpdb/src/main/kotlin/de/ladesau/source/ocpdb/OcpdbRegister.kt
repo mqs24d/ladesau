@@ -28,7 +28,7 @@ internal class OcpdbRegister(private val api: OcpdbApi, private val clock: Clock
         failed?.takeIf { it.at.age() < PAUSE_AFTER_FAILURE }?.let { throw it.problem }
         try {
             val page = api.wholeArea(Feed.REGISTER, wanted, COMFORTABLE_COUNT, clock)
-            val loaded = Loaded(wanted, page.covered, page.locations.mapNotNull(OcpdbTranslator::station), page.askedAt)
+            val loaded = Loaded(wanted, page.covered, page.locations.mapNotNull { OcpdbTranslator.station(it, isCurrent = true) }, page.askedAt)
             last = loaded
             failed = null
             loaded.stations

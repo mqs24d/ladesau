@@ -27,13 +27,19 @@ class OcpdbStationSourceTest {
 
     private fun source(answer: (HttpUrl) -> Pair<Int, String>) = OcpdbStationSource(
         OcpdbApi(OkHttpClient.Builder().addInterceptor { chain ->
-            requests += chain.request().url
-            val (code, body) = answer(chain.request().url)
+            // Der Stand der Quellen wird nebenher abgefragt und hat eigene Tests: OcpdbDeliveriesTest.
+            val url = chain.request().url
+            val aboutSources = url.pathSegments.last() == "sources"
+            if (!aboutSources) requests += url
+            val (code, body) = if (aboutSources) 200 to freshSources() else answer(url)
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("")
                 .body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()),
         clock,
     )
+
+    private fun freshSources() = listOf("ewe", "enbw", "e_clearing_net", "ecomovement")
+        .joinToString(prefix = """{"items": [""", postfix = "]}") { """{"uid": "datex2_$it", "realtime_data_updated_at": "$now"}""" }
 
     /** Echte, gekürzte Antwort vom 26.12.2026. */
     private val recorded = javaClass.getResource("/locations.json")!!.readText()

@@ -57,9 +57,10 @@ Operator                Station                   ChargePoint             Connec
 ### Wörter, die leicht verwechselt werden
 
 - **Betreiber und Tarifanbieter:** Dem einen gehört die Säule, mit dem anderen hast du den Vertrag. EnBW ist beides, trotzdem bleiben es zwei Begriffe: `Operator` und `TariffProvider`.
-- **Unbekannt, unklar und außer Betrieb:** „Unbekannt" heißt, die Quelle meldet nichts. „Unklar" schließt auch unglaubwürdige Meldungen ein. „Außer Betrieb" ist eine echte Meldung. Nichts davon zählt als frei oder belegt.
+- **Unbekannt, unklar und außer Betrieb:** „Unbekannt" heißt, die Quelle meldet nichts, oder ihr letzter Stand ist zu alt. „Unklar" schließt auch unglaubwürdige Meldungen ein. „Außer Betrieb" ist eine echte Meldung. Nichts davon zählt als frei oder belegt.
 - **Belegt und lädt:** Belegt ist der Oberbegriff für lädt, blockiert und reserviert.
 - **Unsere Station und die „Location" von OCPDB:** Manche Quellen melden jeden Ladepunkt als eigene Location. Zusammengefügt wird in `StationAssembler`.
+- **OCPDB und die Quellen dahinter:** OCPDB sammelt die Meldungen vieler Quellen, etwa `datex2_enbw`. Eine davon kann stehenbleiben, während OCPDB selbst einwandfrei antwortet.
 - **Live-Station und Registerstation:** Die eine kommt aus einer Quelle, die Status melden kann, die andere nur aus dem Register. Auch eine Live-Station kann gerade „Status unbekannt" zeigen.
 
 ## 2. Bausteine
@@ -122,6 +123,10 @@ Operator                Station                   ChargePoint             Connec
 - **Haupt-Thread frei halten:** Lesen und Bewerten laufen im Hintergrund. Android Auto meldet sonst „App reagiert nicht".
 - **Datenschutz:** Nur der auf rund 100 m gerundete Standort geht an OCPDB. Der Kartenanbieter bekommt keinen Standort, erfährt aber über die geladenen Kacheln die gezeigte Gegend und wie jeder Server die IP-Adresse.
 - **Ausfall:** Der letzte Stand bleibt sichtbar, nach fünf Minuten aber ohne Empfehlung.
+- **Stehengebliebene Quelle:** Ist der letzte Stand einer Quelle zu alt, übersetzt `source-ocpdb` ihre Ladepunkte als „nicht gemeldet" (`OcpdbDeliveries`). Bewertet wird je Quelle, eine Station aus zwei Quellen kann also teils bekannt sein. `domain` braucht dafür keinen neuen Begriff: Was dort als frei oder belegt ankommt, stammt aus einer Quelle, die noch liefert.
+- **Wie lange eine Quelle schweigen darf:** ab 1.000 Einträgen 15 Minuten, bei halb so vielen doppelt so lange, höchstens 24 Stunden. OCPDB nennt nämlich meist die Veröffentlichung der letzten Lieferung, und viele Quellen liefern nur bei Änderungen. Ein großes Netz schweigt nie lange, eines mit drei Standorten schon. Die Werte sind aus einer Stichprobe abgeleitet und gesetzt, Begründung in [PLAN.md](PLAN.md), Abschnitt 2.
+- **Quellenstand abfragen:** höchstens alle fünf Minuten, neben den Stationen her. Die Liste wartet darauf höchstens eine Sekunde länger. Verglichen wird mit der Uhr des Handys.
+- **Quellenstand nicht abrufbar:** Die letzte Antwort gilt 15 Minuten weiter. Danach zählt nur, was die geladenen Daten belegen: Hat sich im Umkreis an einem Ladepunkt der Quelle gerade etwas geändert, gilt sie als aktuell, sonst ist ihr Status unbekannt. So bleiben aktive Quellen nutzbar, und kein alter Stand gilt auf Dauer als frisch.
 - **Unplausible Belegung:** An Schnellladern gilt eine Belegung über vier Stunden als unklar. Der Wert ist gesetzt, nicht gemessen.
 - **Reihenfolge im Auto:** Im Stand ändern automatische Updates nur Texte. Neu sortiert wird nach 5 km Fahrt, wenn du an der ersten Station vorbei bist oder sie wegfällt, und um Lücken zu füllen (`PinnedOrder`).
 - **Vorbei** heißt: Die Station ist über 1 km weg und du entfernst dich von ihr (`DrivenTrack`). Sie rückt im Auto ganz ans Ende, auch hinter Stationen mit unbekanntem Status, und wird dort nicht mehr empfohlen.

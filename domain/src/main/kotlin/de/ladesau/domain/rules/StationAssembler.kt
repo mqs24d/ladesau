@@ -3,6 +3,7 @@ package de.ladesau.domain.rules
 import de.ladesau.domain.model.ChargePoint
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.EvseId
+import de.ladesau.domain.model.PointState
 import de.ladesau.domain.model.Station
 import java.time.Instant
 
@@ -44,11 +45,14 @@ public object StationAssembler {
         return distance <= SameAddress.REACH && SameAddress.keyOf(a.address).let { it != null && it == SameAddress.keyOf(b.address) }
     }
 
+    /** Fehlt der Zeitpunkt überall, geht ein gemeldeter Zustand vor „nicht gemeldet". */
+    private val LATEST_REPORT = compareBy<ChargePoint>({ it.status.since ?: Instant.MIN }, { it.status.state != PointState.NotReported })
+
     /** Behält je Ladepunkt nur die jüngste Meldung, auch über Betreibernamen hinweg. */
     private fun withUniquePoints(stations: List<Station>): List<Station> {
         val latest: Map<EvseId, ChargePoint> = stations.flatMap { it.chargePoints }
             .groupBy { it.id }
-            .mapValues { (_, reports) -> reports.maxBy { it.status.since ?: Instant.MIN } }
+            .mapValues { (_, reports) -> reports.maxWith(LATEST_REPORT) }
         val placed = mutableSetOf<EvseId>()
         return stations.mapNotNull { station ->
             val points = station.chargePoints.map { it.id }

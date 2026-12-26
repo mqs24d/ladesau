@@ -6,9 +6,12 @@ import de.ladesau.domain.model.Station
 import de.ladesau.domain.port.StationSnapshot
 import de.ladesau.domain.port.StationSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -19,7 +22,8 @@ import kotlin.math.round
  *
  * Ein ganzer Umkreis dauert dort Sekunden, eine Änderungsabfrage nur Bruchteile. Deshalb wird einmal
  * vollständig geladen und danach, solange du in der Gegend bleibst, nur noch nachgetragen.
- * Das Ladesäulenregister läuft getrennt davon, siehe [OcpdbRegister].
+ * Das Ladesäulenregister läuft getrennt davon, siehe [OcpdbRegister]. Ob die Quellen hinter OCPDB noch
+ * liefern, weiß [OcpdbDeliveries].
  */
 public class OcpdbStationSource internal constructor(
     private val api: OcpdbApi,
@@ -38,6 +42,7 @@ public class OcpdbStationSource internal constructor(
     )
 
     private val register = OcpdbRegister(api, clock)
+    private val deliveries = OcpdbDeliveries(api, clock)
     private val loading = Mutex()
     private var last: Loaded? = null
 
@@ -45,10 +50,12 @@ public class OcpdbStationSource internal constructor(
         loading.withLock {
             // Nur der gerundete Standort (rund 100 m) verlässt das Gerät.
             val wanted = area.copy(center = area.center.coarse())
-            val current = last?.takeIf { it.stillFits(wanted) }?.let { withChanges(it) } ?: loadAll(wanted)
+            val current = askingForDeliveries {
+                last?.takeIf { it.stillFits(wanted) }?.let { withChanges(it) } ?: loadAll(wanted)
+            }
             last = current
             StationSnapshot(
-                stations = current.locations.values.mapNotNull(OcpdbTranslator::station),
+                stations = current.stations(),
                 coveredArea = current.covered,
                 takenAt = current.updatedAt,
             )
@@ -58,6 +65,21 @@ public class OcpdbStationSource internal constructor(
     override suspend fun registeredIn(area: SearchArea): List<Station> = withContext(Dispatchers.Default) {
         register.stationsIn(area.copy(center = area.center.coarse()))
     }
+
+    /** Fragt nebenher nach dem Stand der Quellen. Die Liste wartet darauf höchstens [PATIENCE] länger. */
+    private suspend fun askingForDeliveries(load: suspend () -> Loaded): Loaded = coroutineScope {
+        val asking = async { deliveries.refresh() }
+        val loaded = load()
+        withTimeoutOrNull(PATIENCE.toMillis()) { asking.join() }
+        asking.cancel()
+        loaded
+    }
+
+    private fun Loaded.stations(): List<Station> =
+        locations.values.groupBy { it.source }.flatMap { (source, ofSource) ->
+            val isCurrent = deliveries.areCurrent(source, ofSource)
+            ofSource.mapNotNull { OcpdbTranslator.station(it, isCurrent) }
+        }
 
     private fun Loaded.stillFits(wanted: SearchArea): Boolean =
         requested.radius == wanted.radius &&
@@ -92,6 +114,9 @@ public class OcpdbStationSource internal constructor(
 
         /** Die Uhr des Handys darf so weit vorgehen, ohne dass Änderungen verloren gehen. */
         val CLOCK_TOLERANCE: Duration = Duration.ofMinutes(3)
+
+        /** Der Stand der Quellen ist meist nach 0,2 Sekunden da, also lange vor den Stationen. */
+        val PATIENCE: Duration = Duration.ofSeconds(1)
 
         fun GeoPoint.coarse() = GeoPoint(round(latitude * 1_000) / 1_000, round(longitude * 1_000) / 1_000)
     }

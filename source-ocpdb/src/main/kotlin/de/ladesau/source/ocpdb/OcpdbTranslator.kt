@@ -20,8 +20,9 @@ import java.time.format.DateTimeParseException
 /** Übersetzt OCPDB-Begriffe in unsere. Die einzige Stelle, die beide Sprachen spricht. */
 internal object OcpdbTranslator {
 
-    fun station(dto: LocationDto): Station? {
-        val points = dto.evses.mapNotNull(::chargePoint)
+    /** Ohne [isCurrent] ist der letzte Stand der Quelle zu alt: Was sie gemeldet hat, gilt dann als nicht gemeldet. */
+    fun station(dto: LocationDto, isCurrent: Boolean): Station? {
+        val points = dto.evses.mapNotNull { chargePoint(it, isCurrent) }
         if (points.isEmpty()) return null
         return Station(
             id = stationId(dto),
@@ -39,7 +40,7 @@ internal object OcpdbTranslator {
     private fun stationId(dto: LocationDto) =
         StationId(if (dto.source == OcpdbApi.REGISTER_SOURCE) "ocpdb:register:${dto.id}" else "ocpdb:${dto.id}")
 
-    private fun chargePoint(dto: EvseDto): ChargePoint? {
+    private fun chargePoint(dto: EvseDto, isCurrent: Boolean): ChargePoint? {
         val state = when (dto.status) {
             "AVAILABLE" -> PointState.Free
             "CHARGING" -> PointState.Occupied(OccupiedReason.CHARGING)
@@ -54,7 +55,7 @@ internal object OcpdbTranslator {
         return ChargePoint(
             id = EvseId.of(dto.evseId?.takeIf { id -> id.any(Char::isLetterOrDigit) } ?: "ocpdb${dto.uid}"),
             connectors = dto.connectors.mapNotNull(::connector),
-            status = StatusReport(state, dto.statusLastUpdated?.let(::instant)),
+            status = if (isCurrent) StatusReport(state, dto.statusLastUpdated?.let(::instant)) else StatusReport(PointState.NotReported, since = null),
         )
     }
 
@@ -76,7 +77,7 @@ internal object OcpdbTranslator {
         else -> dto.operator?.name?.trim()?.takeIf { it.isNotEmpty() } ?: "Unbekannter Betreiber"
     }
 
-    private fun instant(raw: String): Instant? = try {
+    fun instant(raw: String): Instant? = try {
         OffsetDateTime.parse(raw).toInstant()
     } catch (_: DateTimeParseException) {
         null
