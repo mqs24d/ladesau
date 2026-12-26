@@ -21,7 +21,14 @@ public value class StationId(public val value: String)
  * Betreiber (CPO): Ihm gehört die Säule, er meldet den Status.
  * Nicht verwechseln mit dem Tarifanbieter (EMP), mit dem man den Ladevertrag hat.
  */
-public data class Operator(val name: String)
+public data class Operator(val name: String) {
+    /** Name ohne Rechtsform, so wie er überall angezeigt und gefiltert wird. */
+    public val shortName: String get() = name.replace(LEGAL_FORM, "").trim().ifEmpty { name }
+
+    private companion object {
+        val LEGAL_FORM = Regex("[, ]+(GmbH|AG|SE|Inc\\.?|KG|eG|B\\.?V\\.?|mbH|& Co\\.?)(?=[ ,.]|$).*$")
+    }
+}
 
 public data class Address(val street: String, val postalCode: String, val city: String)
 

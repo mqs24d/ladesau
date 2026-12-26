@@ -87,6 +87,10 @@ class CarScreensTest(private val carApi: Int) {
         object : PositionSource {
             override suspend fun currentPosition() = position
         },
+        object : OperatorFilterStore {
+            override suspend fun load() = OperatorFilter.ALL
+            override fun save(filter: OperatorFilter) = Unit
+        },
     )
 
     /** Erfundene Preise. „Nord" betreibt die Säulen mit `DENOR`, „Süd" hat hier keine eigenen. */
@@ -242,6 +246,18 @@ class CarScreensTest(private val carApi: Int) {
         assertTrue(texts(rows(screen()).single())[1].endsWith(" · 150 kW"))
         val pane = (StationScreen(carContext, nearby, tariffs, StationId("a")).onGetTemplate() as PaneTemplate).pane
         assertEquals(listOf("Punkt 1"), pane.rows.map { it.title.toString() })
+    }
+
+    @Test fun `das Auto zeigt nur die am Handy gewählten Betreiber`() {
+        stations = listOf(
+            station("nah", 0.01, PointState.Free).copy(operator = Operator("EnBW")),
+            station("fern", 0.05, PointState.Free),
+        )
+        nearby.changeOperatorFilter(OperatorFilter(setOf("EWE Go")))
+        refresh()
+        val row = rows(screen()).single()
+        assertTrue(row.title.toString(), row.title.toString().contains("EWE Go"))
+        assertTrue(texts(row)[0].startsWith("Hinfahren"))
     }
 
     @Test fun `ein sicherer Preis übersteht das Kürzen während der Fahrt`() {

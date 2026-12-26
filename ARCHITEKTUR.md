@@ -42,6 +42,7 @@ Operator                Station                   ChargePoint             Connec
 | passend | `ChargingNeed.isMetBy` | Leistung **und** Stecker stimmen am selben Anschluss |
 | Station in der Nähe | `NearbyStation` | Station mit Entfernung und nur den passenden Ladepunkten |
 | Lage im Umkreis | `NearbyOverview` | alle Stationen in der Nähe und höchstens eine Empfehlung |
+| Betreiberfilter | `OperatorFilter` | Nur Stationen dieser Betreiber willst du sehen. Eine Vorliebe, deshalb getrennt vom Ladebedarf, der beschreibt, was ein Ladepunkt können muss. |
 | Ladesau 🐷 | `PointAssessment.Occupied.Overstay` | Belegung an einem Schnelllader, die deutlich länger dauert, als das Laden dort brauchen sollte. Gemeint ist die Belegung, nicht die Person. „Overstay" ist das übliche englische Wort für zu langes Stehen an der Säule. |
 
 ### Tarife und Preise
@@ -91,13 +92,13 @@ Operator                Station                   ChargePoint             Connec
 | `domain` | Begriffe (`model`), Regeln (`rules`), Anschlüsse nach außen (`port`) | nichts | nein |
 | `source-ocpdb` | holt OCPDB-Daten und übersetzt sie in unsere Begriffe | `domain` | nein |
 | `source-tariffs` | liest die mitgelieferte Tarifliste (`tariffs.json`) | `domain` | nein |
-| `presentation` | hält die Lage und deine Tarifauswahl, enthält alle gemeinsamen Formulierungen | `domain` | nein |
+| `presentation` | hält die Lage, den Betreiberfilter und deine Tarifauswahl, enthält alle gemeinsamen Formulierungen | `domain` | nein |
 | `ui-map` | Karte mit Markierungen, eigenem Standort und Quellenangabe; einziger Ort, der MapLibre und den Kartenanbieter kennt | `presentation` | ja |
 | `ui-phone` | Handy-Oberfläche mit Compose | `presentation`, `ui-map` | ja |
 | `ui-car` | Android-Auto-Oberfläche | `presentation`, `ui-map` | ja |
-| `app` | verbindet die Bausteine, liefert den Standort, speichert die Tarifauswahl | alle | ja |
+| `app` | verbindet die Bausteine, liefert den Standort, speichert Tarifauswahl und Betreiberfilter | alle | ja |
 
-**Die Noppen** sind `StationSource`, `PositionSource`, `TariffSource` und `TariffChoiceStore`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
+**Die Noppen** sind `StationSource`, `PositionSource`, `TariffSource`, `TariffChoiceStore` und `OperatorFilterStore`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
 
 ### Regeln
 
@@ -143,6 +144,7 @@ Operator                Station                   ChargePoint             Connec
 - **Günstigster Preis:** Ein sicher geltender Preis geht vor „falls Partner", danach zählt bei Spannen die Obergrenze. Was günstiger sein könnte, steht in `maybeCheaper`. Grundgebühr und Zeitgebühr fließen nicht in den Vergleich ein.
 - **Tarife getrennt von Stationen:** `MyTariffs` ist wie `NearbyStations` eine gemeinsame Instanz für Handy und Auto, aber unabhängig davon. Ist die Tarifliste unbrauchbar, fehlen nur die Preise. Die Empfehlung kennt keine Preise.
 - **Tarifauswahl:** gibt es nur am Handy, vorausgewählt ist nichts. Sie liegt in den Einstellungen der App und ist von Sicherung und Geräteübertragung ausgenommen.
+- **Betreiberfilter:** Ohne Auswahl sind alle zu sehen, sonst nur die gewählten, in Liste, Karte, Empfehlung und Auto. Ändern lässt er sich nur am Handy, gespeichert wird er wie die Tarifauswahl. Verglichen wird der angezeigte Kurzname (`Operator.shortName`) ohne Groß- und Kleinschreibung. Führen Quellen denselben Betreiber unter verschiedenen Namen, stehen beide zur Wahl.
 - **Verschiedene Ladepunkte:** Ergeben die passenden Ladepunkte einer Station nicht denselben Vergleich, steht in der Liste „Preis je nach Ladepunkt" und in den Details der Preis an jedem Punkt. Im Auto gilt das, solange alle Punkte einzeln Platz haben.
 - **Preis in der Liste im Auto:** Er steht in der zweiten Textzeile, nie im Titel. Gekürzt wird immer hinten, deshalb steht alles Einschränkende vor der Zahl: „bis 0,89 €" bei einer Spanne, „evtl." bei „falls Partner" oder „evtl. veraltet", der Grund folgt dahinter. Ein sicherer Preis steht vor der Leistung und übersteht so das Kürzen. Trägt die Zeile eine Belegungsdauer oder den Status, kommt der Preis zuletzt.
 - **Preis im Detail im Auto:** Er bekommt eine eigene Zeile, solange dafür kein Ladepunkt weichen muss, sonst steht er unter jedem Punkt.
