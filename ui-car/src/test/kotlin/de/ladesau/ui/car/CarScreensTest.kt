@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ApplicationProvider
 import de.ladesau.domain.model.*
 import de.ladesau.domain.port.*
+import de.ladesau.presentation.MyTariffs
 import de.ladesau.presentation.NearbyStations
 import de.ladesau.ui.map.MapContent
 import de.ladesau.ui.map.MarkerStatus
@@ -31,7 +32,9 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 @Suppress("DEPRECATION")
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -86,6 +89,31 @@ class CarScreensTest(private val carApi: Int) {
         },
     )
 
+    /** Erfundene Preise. „Nord" betreibt die Säulen mit `DENOR`, „Süd" hat hier keine eigenen. */
+    private fun tariff(name: String, own: Int, partner: IntRange, checkedOn: LocalDate = LocalDate.now()) = Tariff(
+        TariffId(name), name, TariffProvider(name, if (name == "Nord") setOf(OperatorId("DENOR")) else emptySet()), Money(599),
+        ownPrice = ChargingPrice(PriceRange.exactly(Money(own)), timeFee = null),
+        partnerPrice = ChargingPrice(PriceRange(Money(partner.first), Money(partner.last)), TimeFee(Duration.ofHours(4), Money(10), Money(1_200))),
+        check = PriceCheck(checkedOn, "https://example.org"),
+    )
+    private var offered = listOf(tariff("Nord", 52, 62..62), tariff("Süd", 44, 54..89))
+    private val tariffs = MyTariffs(
+        object : TariffSource { override suspend fun tariffs() = offered },
+        object : TariffChoiceStore {
+            override suspend fun load() = emptySet<TariffId>()
+            override fun save(chosen: Set<TariffId>) = Unit
+        },
+    )
+
+    private fun choose(vararg names: String) = runBlocking {
+        tariffs.load()
+        names.forEach { tariffs.choose(TariffId(it), true) }
+    }
+
+    /** Gibt den Ladepunkten Kennungen dieses Betreibers. */
+    private fun Station.of(operator: String) =
+        copy(chargePoints = chargePoints.mapIndexed { i, it -> it.copy(id = EvseId.of("$operator*E${id.value}$i")) })
+
     private fun refresh() = runBlocking { nearby.refresh(force = true) }
     private fun rows(screen: NearbyScreen) =
         itemList(screen.onGetTemplate())!!.items.map { it as Row }
@@ -128,7 +156,7 @@ class CarScreensTest(private val carApi: Int) {
     private fun titles(screen: NearbyScreen) = rows(screen).map { it.title.toString() }
 
     /** Ohne freie Aktualisierung gelten die strengeren Regeln. */
-    private fun screen(refreshIsFree: Boolean = false) = NearbyScreen(carContext, nearby, { onMap = it }) { refreshIsFree }
+    private fun screen(refreshIsFree: Boolean = false) = NearbyScreen(carContext, nearby, tariffs, { onMap = it }) { refreshIsFree }
 
     @Test fun `Empfehlung steht oben, Dauer nur im Text`() {
         refresh()
@@ -159,7 +187,7 @@ class CarScreensTest(private val carApi: Int) {
     @Test fun `Detail zeigt Punkte einzeln oder zusammengefasst`() {
         stations = listOf(station("klein", 0.01, PointState.Free), station("groß", 0.02, *Array(8) { PointState.Occupied(OccupiedReason.BLOCKED) }))
         refresh()
-        fun titlesOf(id: String) = (StationScreen(carContext, nearby, StationId(id)).onGetTemplate() as PaneTemplate).pane.rows.map { it.title.toString() }
+        fun titlesOf(id: String) = (StationScreen(carContext, nearby, tariffs, StationId(id)).onGetTemplate() as PaneTemplate).pane.rows.map { it.title.toString() }
         assertEquals(listOf("Punkt 1"), titlesOf("klein"))
         assertEquals(listOf("Belegung", "Belegt seit", "Leistung"), titlesOf("groß"))
     }
@@ -194,11 +222,110 @@ class CarScreensTest(private val carApi: Int) {
             station("groß", 0.02, *Array(8) { charging }).since(110, 70, 34, 6, 6, 6, 6, 6),
         )
         refresh()
-        fun rowsOf(id: String) = (StationScreen(carContext, nearby, StationId(id)).onGetTemplate() as PaneTemplate).pane.rows
+        fun rowsOf(id: String) = (StationScreen(carContext, nearby, tariffs, StationId(id)).onGetTemplate() as PaneTemplate).pane.rows
         assertEquals(listOf("Punkt 1", "Punkt 2"), rowsOf("klein").map { it.title.toString() })
         assertTrue(texts(rowsOf("klein")[0])[0].startsWith("🐷 Ladesau seit 1 Std. 50 min"))
         assertEquals(listOf("Belegung", "Belegt seit", "Leistung"), rowsOf("groß").map { it.title.toString() })
         assertTrue(texts(rowsOf("groß")[1])[0].startsWith("🐷 Ladesau seit 1 Std. 50 min, 1 Std. 10 min · 34 min"))
+    }
+
+    /** Zweite Textzeile, wie sie im Auto steht: vorn die Entfernung, von Android Auto eingesetzt. */
+    private fun secondLine(row: Row, distance: String = "3,2 km") = distance + texts(row)[1].drop(1).trimEnd()
+
+    /** So viel bleibt während der Fahrt neben der Karte übrig. */
+    private fun whileDriving(line: String) = line.take(17)
+
+    @Test fun `ohne gewählten Tarif steht im Auto nichts zum Preis`() {
+        stations = listOf(station("a", 0.01, PointState.Free).of("DE*NOR"))
+        choose()
+        refresh()
+        assertTrue(texts(rows(screen()).single())[1].endsWith(" · 150 kW"))
+        val pane = (StationScreen(carContext, nearby, tariffs, StationId("a")).onGetTemplate() as PaneTemplate).pane
+        assertEquals(listOf("Punkt 1"), pane.rows.map { it.title.toString() })
+    }
+
+    @Test fun `ein sicherer Preis übersteht das Kürzen während der Fahrt`() {
+        stations = listOf(station("a", 0.01, PointState.Free).of("DE*NOR"))
+        choose("Nord")
+        refresh()
+        val row = rows(screen()).single()
+        assertEquals("Hinfahren · 1 frei", texts(row)[0])
+        assertEquals("3,2 km · 0,52 € Nord · 150 kW", secondLine(row))
+        assertEquals("12,3 km · 0,52 €", whileDriving(secondLine(row, "12,3 km")).trimEnd())
+    }
+
+    @Test fun `gekürzt sieht kein unsicherer Preis wie ein fester aus`() {
+        stations = listOf(station("fremd", 0.01, PointState.Free).of("DE*XYZ"))
+        refresh()
+        choose("Süd")
+        val range = secondLine(rows(screen()).single())
+        assertEquals("3,2 km · evtl. bis 0,89 € Süd, falls Partner · 150 kW", range)
+        choose("Nord")
+        val partner = secondLine(rows(screen()).single())
+        assertEquals("3,2 km · evtl. 0,62 € Nord, falls Partner · 150 kW", partner)
+        // Egal, wo gekürzt wird: Vor der ersten Ziffer des Preises steht immer der Vorbehalt.
+        listOf(range, partner).forEach { assertTrue(it, whileDriving(it).startsWith("3,2 km · evtl. ")) }
+    }
+
+    @Test fun `auch ein veralteter Preis trägt den Vorbehalt vorn`() {
+        offered = listOf(tariff("Nord", 52, 62..62, checkedOn = LocalDate.now().minusDays(61)))
+        stations = listOf(station("a", 0.01, PointState.Free).of("DE*NOR"))
+        choose("Nord")
+        refresh()
+        assertEquals("3,2 km · evtl. 0,52 € Nord, Preis evtl. veraltet · 150 kW", secondLine(rows(screen()).single()))
+    }
+
+    @Test fun `Preise ändern weder Titel, Reihenfolge, Empfehlung noch Status`() {
+        val charging = PointState.Occupied(OccupiedReason.CHARGING)
+        stations = listOf(
+            station("sau", 0.01, charging).since(110).of("DE*NOR"),
+            station("voll", 0.02, charging).since(30).of("DE*NOR"),
+            station("teuer", 0.03, PointState.Free).of("DE*XYZ"),
+            station("billig", 0.04, PointState.Free).of("DE*NOR"),
+            station("register", 0.05, PointState.NotReported).of("BNETZA"),
+        )
+        refresh()
+        val screen = screen()
+        val before = rows(screen)
+        choose("Nord", "Süd")
+        val after = rows(screen)
+        assertEquals(before.map { it.title.toString() }, after.map { it.title.toString() })
+        assertEquals("erste Textzeile", before.map { texts(it)[0] }, after.map { texts(it)[0] })
+        fun second(id: String) = secondLine(after.single { it.title.toString().endsWith("· $id") })
+        assertEquals("3,2 km · 150 kW · 0 von 1 frei · 0,52 € Nord", second("sau"))
+        assertEquals("3,2 km · 150 kW · längste Belegung 30 min · 0,52 € Nord", second("voll"))
+        assertEquals("3,2 km · 150 kW · Preis unbekannt", second("register"))
+    }
+
+    @Test fun `Detail nennt Preis, Vorbehalt und Zeitgebühr, ohne einen Ladepunkt zu verdrängen`() {
+        val limit = 4
+        fun rowsOf(points: Int, operator: String, paneLimit: Int = limit): List<StationScreen.Line> {
+            stations = listOf(station("s", 0.01, *Array(points) { PointState.Free }).of(operator))
+            refresh()
+            val station = nearby.state.value.overview!!.stations.single()
+            return StationScreen.rows(station, tariffs.state.value.priceAt(station), paneLimit)
+        }
+        choose("Nord", "Süd")
+        val few = rowsOf(3, "DE*XYZ")
+        assertEquals(listOf("Punkt 1", "Punkt 2", "Punkt 3", "Preis"), few.map { it.title })
+        assertEquals(
+            listOf(
+                "0,62 €/kWh, falls Partner · Nord",
+                "Zeitgebühr ab 4 Std.: 0,10 €/min, höchstens 12,00 € · Evtl. günstiger: Süd 0,54 bis 0,89 €/kWh, falls Partner",
+            ),
+            few.last().texts,
+        )
+        val full = rowsOf(4, "DE*NOR")
+        assertEquals(listOf("Punkt 1", "Punkt 2", "Punkt 3", "Punkt 4"), full.map { it.title })
+        full.forEach { assertEquals(listOf("frei · CCS 150 kW", "0,52 €/kWh · Nord"), it.texts) }
+
+        assertEquals(listOf("Belegung", "Belegt seit", "Leistung", "Preis"), rowsOf(8, "DE*NOR").map { it.title })
+        val tight = rowsOf(8, "DE*NOR", paneLimit = 3)
+        assertEquals(listOf("Belegung", "Belegt seit", "Leistung"), tight.map { it.title })
+        assertEquals(listOf("bis 150 kW", "0,52 €/kWh · Nord"), tight.last().texts)
+        // Baut auch als echte Vorlage: Android Auto prüft Zeilen und Texte beim Zusammensetzen.
+        rowsOf(3, "DE*XYZ")
+        assertTrue(StationScreen(carContext, nearby, tariffs, StationId("s")).onGetTemplate() is PaneTemplate)
     }
 
     @Test fun `Liste füllt sich auf, wenn der größere Umkreis dazukommt`() {

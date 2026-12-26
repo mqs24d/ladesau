@@ -11,6 +11,8 @@ import androidx.car.app.validation.HostValidator
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import de.ladesau.presentation.MyTariffs
+import de.ladesau.presentation.MyTariffsProvider
 import de.ladesau.presentation.NearbyStations
 import de.ladesau.presentation.NearbyStationsProvider
 import kotlinx.coroutines.launch
@@ -27,14 +29,16 @@ class LadesauCarService : CarAppService() {
         }
 
     @Deprecated("Deprecated in Java")
-    override fun onCreateSession(): Session = CarSession((application as NearbyStationsProvider).nearbyStations)
+    override fun onCreateSession(): Session = 
+        CarSession((application as NearbyStationsProvider).nearbyStations, (application as MyTariffsProvider).myTariffs)
 }
 
-internal class CarSession(private val nearby: NearbyStations) : Session() {
+internal class CarSession(private val nearby: NearbyStations, private val tariffs: MyTariffs) : Session() {
     /** Nur wo Android Auto eine eigene Karte neben der Liste erlaubt. */
     private var map: CarMap? = null
 
     override fun onCreateScreen(intent: Intent): Screen {
+        lifecycleScope.launch { tariffs.load() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { nearby.keepFresh() }
         }
@@ -43,7 +47,7 @@ internal class CarSession(private val nearby: NearbyStations) : Session() {
                 carContext.getCarService(AppManager::class.java).setSurfaceCallback(it)
             }
         }
-        return NearbyScreen(carContext, nearby, showOnMap = { map?.show(it) })
+        return NearbyScreen(carContext, nearby, tariffs, showOnMap = { map?.show(it) })
     }
 
     override fun onCarConfigurationChanged(newConfiguration: Configuration) {

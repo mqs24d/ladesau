@@ -20,10 +20,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ladesau.domain.rules.NearbyStation
+import de.ladesau.domain.rules.PriceComparison
+import de.ladesau.presentation.MyTariffsState
 import de.ladesau.presentation.Wording
 
 @Composable
-internal fun StationDetail(nearby: NearbyStation, onBack: () -> Unit, onNavigate: () -> Unit) {
+internal fun StationDetail(
+    nearby: NearbyStation,
+    tariffs: MyTariffsState,
+    onBack: () -> Unit,
+    onNavigate: () -> Unit,
+    onTariffs: () -> Unit,
+) {
+    val price = tariffs.priceAt(nearby)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         LazyColumn(
@@ -44,6 +53,8 @@ internal fun StationDetail(nearby: NearbyStation, onBack: () -> Unit, onNavigate
                     Button(onClick = onNavigate, modifier = Modifier.fillMaxWidth()) { Text("Navigation starten") }
                 }
             }
+            // Gilt an allen Punkten derselbe Preis, steht er einmal hier, sonst an jedem Punkt.
+            price?.uniform?.let { item { PriceCard(it) } }
             itemsIndexed(nearby.points, key = { _, it -> it.point.id.normalized }) { index, assessed ->
                 Card(
                     Modifier.fillMaxWidth(),
@@ -58,10 +69,31 @@ internal fun StationDetail(nearby: NearbyStation, onBack: () -> Unit, onNavigate
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(Wording.pointEquipment(assessed), color = muted)
+                        if (price != null && price.uniform == null) PriceLines(price.points[index])
                     }
                 }
             }
+            Wording.wayToTariffs(tariffs)?.let { item { TariffsButton(it, onTariffs) } }
+            if (price != null) item { Text(Wording.PRICES_WITHOUT_GUARANTEE, color = muted) }
             item { Text("Wartende Autos sind in den Daten nicht sichtbar.", color = muted) }
         }
     }
+}
+
+@Composable
+private fun PriceCard(comparison: PriceComparison) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Günstigster Preis mit deinen Tarifen", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PriceLines(comparison)
+        }
+    }
+}
+
+@Composable
+private fun PriceLines(comparison: PriceComparison) {
+    Text(Wording.price(comparison), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Wording.priceNotes(comparison).forEach { Text(it, color = muted) }
+    comparison.cheapest?.let { Text(Wording.checkedOn(it.tariff), color = muted) }
 }
