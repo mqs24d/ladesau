@@ -1,0 +1,73 @@
+{
+  "providers": [
+    {
+      "name": "EWE Go",
+      "operatorIds": ["DEEWE"],
+      "tariffs": [
+        {
+          "id": "ewe-go",
+          "name": "EWE Go",
+          "monthlyFeeCents": 0,
+          "ownStations": { "minCentsPerKwh": 52, "maxCentsPerKwh": 52, "timeFee": null },
+          "partnerStations": {
+            "minCentsPerKwh": 62, "maxCentsPerKwh": 62,
+            "timeFee": { "afterMinutes": 240, "centsPerMinute": 10, "maxCents": 2400 }
+          },
+          "checkedOn": "2026-12-26",
+          "sourceUrl": "https://www.ewe-go.de/ladetarif"
+        }
+      ]
+    },
+    {
+      "name": "EnBW",
+      "operatorIds": ["DEEBW"],
+      "tariffs": [
+        {
+          "id": "enbw-s",
+          "name": "EnBW S",
+          "monthlyFeeCents": 0,
+          "ownStations": {
+            "minCentsPerKwh": 54, "maxCentsPerKwh": 54,
+            "timeFee": { "afterMinutes": 240, "centsPerMinute": 10, "maxCents": 1200 }
+          },
+          "partnerStations": {
+            "minCentsPerKwh": 54, "maxCentsPerKwh": 89,
+            "timeFee": { "afterMinutes": 240, "centsPerMinute": 10, "maxCents": 1200 }
+          },
+          "checkedOn": "2026-12-26",
+          "sourceUrl": "https://www.enbw.com/elektromobilitaet/produkte/ladetarife"
+        },
+        {
+          "id": "enbw-m",
+          "name": "EnBW M",
+          "monthlyFeeCents": 599,
+          "ownStations": {
+            "minCentsPerKwh": 44, "maxCentsPerKwh": 44,
+            "timeFee": { "afterMinutes": 240, "centsPerMinute": 10, "maxCents": 1200 }
+          },
+          "partnerStations": {
+            "minCentsPerKwh": 54, "maxCentsPerKwh": 89,
+            "timeFee": { "afterMinutes": 240, "centsPerMinute": 10, "maxCents": 1200 }
+          },
+          "checkedOn": "2026-12-26",
+          "sourceUrl": "https://www.enbw.com/elektromobilitaet/produkte/ladetarife"
+        },
+        {
+          "id": "enbw-l",
+          "name": "EnBW L",
+          "monthlyFeeCents": 1199,
+          "ownStations": {
+            "minCentsPerKwh": 37, "maxCentsPerKwh": 37,
+            "timeFee": { "afterMinutes": 240, "centsPerMinute": 10, "maxCents": 1200 }
+          },
+          "partnerStations": {
+            "minCentsPerKwh": 54, "maxCentsPerKwh": 89,
+            "timeFee": { "afterMinutes": 240, "centsPerMinute": 10, "maxCents": 1200 }
+          },
+          "checkedOn": "2026-12-26",
+          "sourceUrl": "https://www.enbw.com/elektromobilitaet/produkte/ladetarife"
+        }
+      ]
+    }
+  ]
+}
