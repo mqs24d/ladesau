@@ -8,7 +8,7 @@ import java.time.Instant
 
 /**
  * Macht aus gemeldeten Einträgen echte Stationen:
- * gleicher Betreiber und höchstens [SAME_PLACE] entfernt = eine Station,
+ * gleicher Betreiber und höchstens [SAME_PLACE] entfernt = eine Station, bei gleicher Adresse auch etwas weiter,
  * gleiche EVSE-Kennung = ein Ladepunkt.
  */
 public object StationAssembler {
@@ -26,7 +26,7 @@ public object StationAssembler {
     private fun mergeNeighbours(sameOperator: List<Station>): List<Station> {
         val merged = mutableListOf<Station>()
         for (station in sameOperator) {
-            val index = merged.indexOfFirst { it.position.distanceTo(station.position) <= SAME_PLACE }
+            val index = merged.indexOfFirst { isSameStation(it, station) }
             if (index < 0) {
                 merged += station
             } else {
@@ -36,6 +36,12 @@ public object StationAssembler {
             }
         }
         return merged
+    }
+
+    private fun isSameStation(a: Station, b: Station): Boolean {
+        val distance = a.position.distanceTo(b.position)
+        if (distance <= SAME_PLACE) return true
+        return distance <= SameAddress.REACH && SameAddress.keyOf(a.address).let { it != null && it == SameAddress.keyOf(b.address) }
     }
 
     /** Behält je Ladepunkt nur die jüngste Meldung, auch über Betreibernamen hinweg. */

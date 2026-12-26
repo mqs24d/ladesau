@@ -1,0 +1,365 @@
+{
+ "items": [
+  {
+   "id": "256664",
+   "source": "bnetza_api",
+   "address": "Daxlander Str. 72",
+   "postal_code": "76185",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.00765,
+    "lon": 8.342689
+   },
+   "operator": {
+    "name": "Badische Energie-Servicegesellschaft mbH"
+   },
+   "evses": [
+    {
+     "uid": "260118612",
+     "evse_id": "BNETZA*1109965*1",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      }
+     ]
+    },
+    {
+     "uid": "260118615",
+     "evse_id": "BNETZA*1109965*4",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      }
+     ]
+    },
+    {
+     "uid": "260118614",
+     "evse_id": "BNETZA*1109965*3",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      }
+     ]
+    },
+    {
+     "uid": "260118613",
+     "evse_id": "BNETZA*1109965*2",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      }
+     ]
+    },
+    {
+     "uid": "260118616",
+     "evse_id": "BNETZA*1109966*1",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      }
+     ]
+    },
+    {
+     "uid": "260118617",
+     "evse_id": "BNETZA*1109966*2",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "298764",
+   "source": "bnetza_api",
+   "address": "Durlacher Allee 109",
+   "postal_code": "76137",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.004476,
+    "lon": 8.443763
+   },
+   "operator": {
+    "name": "Pfalzwerke AG"
+   },
+   "evses": [
+    {
+     "uid": "260163609",
+     "evse_id": "DE*PWA*EALP22541X01854*02",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 400000
+      }
+     ]
+    },
+    {
+     "uid": "260163608",
+     "evse_id": "DE*PWA*EALP22541X01854*01",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 400000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "298765",
+   "source": "bnetza_api",
+   "address": "Durlacher Allee 109",
+   "postal_code": "76137",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.004519,
+    "lon": 8.443785
+   },
+   "operator": {
+    "name": "Pfalzwerke AG"
+   },
+   "evses": [
+    {
+     "uid": "260163611",
+     "evse_id": "DE*PWA*EALP22541X01855*02",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 400000
+      }
+     ]
+    },
+    {
+     "uid": "260163610",
+     "evse_id": "DE*PWA*EALP22541X01855*01",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 400000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "298766",
+   "source": "bnetza_api",
+   "address": "Durlacher Allee 109",
+   "postal_code": "76137",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.004418,
+    "lon": 8.443966
+   },
+   "operator": {
+    "name": "Pfalzwerke AG"
+   },
+   "evses": [
+    {
+     "uid": "260163612",
+     "evse_id": "DE*PWA*EALP22541X01856*01",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 400000
+      }
+     ]
+    },
+    {
+     "uid": "260163613",
+     "evse_id": "DE*PWA*EALP22541X01856*02",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 400000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "298767",
+   "source": "bnetza_api",
+   "address": "Durlacher Allee 109",
+   "postal_code": "76137",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.004413,
+    "lon": 8.444002
+   },
+   "operator": {
+    "name": "Pfalzwerke AG"
+   },
+   "evses": [
+    {
+     "uid": "260163614",
+     "evse_id": "DE*PWA*EALP22541X01857*01",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 400000
+      }
+     ]
+    },
+    {
+     "uid": "260163615",
+     "evse_id": "DE*PWA*EALP22541X01857*02",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 400000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "302773",
+   "source": "bnetza_api",
+   "address": "Theodor-Rehbock-Str. 11",
+   "postal_code": "76131",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.00932,
+    "lon": 8.437844
+   },
+   "operator": {
+    "name": "Pfalzwerke AG"
+   },
+   "evses": [
+    {
+     "uid": "260162965",
+     "evse_id": "DE*PWA*EALP22267X01933*01",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 150000
+      }
+     ]
+    },
+    {
+     "uid": "260162966",
+     "evse_id": "DE*PWA*EALP22267X01933*02",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 150000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "311253",
+   "source": "bnetza_api",
+   "address": "Gottesauer Str. 6",
+   "postal_code": "76131",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.008167,
+    "lon": 8.417295
+   },
+   "operator": {
+    "name": "Volkswagen Zentrum Karlsruhe GmbH"
+   },
+   "evses": [
+    {
+     "uid": "260168075",
+     "evse_id": "BNETZA*1151080*1",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      },
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 50000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "313928",
+   "source": "bnetza_api",
+   "address": "Kriegsstr.",
+   "postal_code": "76185",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.005688,
+    "lon": 8.366966
+   },
+   "operator": {
+    "name": "enercity AG"
+   },
+   "evses": [
+    {
+     "uid": "260172969",
+     "evse_id": "DE*ENC*ELA001201*A01*B",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 200000
+      }
+     ]
+    },
+    {
+     "uid": "260172968",
+     "evse_id": "DE*ENC*ELA001201*A01*A",
+     "status": "STATIC",
+     "status_last_updated": null,
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 200000
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "total_count": 8
+}

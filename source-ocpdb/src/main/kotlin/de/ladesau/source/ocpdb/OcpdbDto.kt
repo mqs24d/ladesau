@@ -9,7 +9,9 @@ import kotlinx.serialization.Serializable
 internal data class LocationsDto(
     val items: List<LocationDto>,
     @SerialName("total_count") val totalCount: Int,
-)
+) {
+    val isCut: Boolean get() = totalCount > items.size
+}
 
 @Serializable
 internal data class LocationDto(

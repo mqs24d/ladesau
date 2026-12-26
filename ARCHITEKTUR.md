@@ -27,9 +27,10 @@ Operator                Station                   ChargePoint             Connec
 
 | Begriff | Code | Bedeutung |
 |---|---|---|
-| Ladestation | `Station` | Ort, an dem **ein** Betreiber Ladepunkte anbietet. Einträge desselben Betreibers im Umkreis von 50 m gelten als eine Station. |
+| Ladestation | `Station` | Ort, an dem **ein** Betreiber Ladepunkte anbietet. Einträge desselben Betreibers im Umkreis von 50 m gelten als eine Station, bei gleicher Adresse bis 250 m. |
 | Ladepunkt | `ChargePoint` | Lädt genau **ein** Auto zur selben Zeit, egal wie viele Stecker er hat. „Frei" wird immer in Ladepunkten gezählt. |
 | Stecker | `Connector` | Anschluss mit Steckertyp und Höchstleistung. Manche Quellen melden keinen. |
+| Registerstation | `StationSource.registeredIn` | Eintrag aus dem amtlichen Ladesäulenregister, immer ohne Live-Status. In die Liste kommt er nur, wenn keine Live-Station dieselbe Säule beschreibt (`RegisterSupplement`). |
 | EVSE-Kennung | `EvseId` | Weltweit eindeutige Nummer eines Ladepunkts, unabhängig von der Schreibweise. |
 | Betreiber | `Operator` | Ihm gehört die Säule, er meldet den Status. |
 
@@ -48,6 +49,7 @@ Operator                Station                   ChargePoint             Connec
 - **Unbekannt, unklar und außer Betrieb:** „Unbekannt" heißt, die Quelle meldet nichts. „Unklar" schließt auch unglaubwürdige Meldungen ein. „Außer Betrieb" ist eine echte Meldung. Nichts davon zählt als frei oder belegt.
 - **Belegt und lädt:** Belegt ist der Oberbegriff für lädt, blockiert und reserviert.
 - **Unsere Station und die „Location" von OCPDB:** Manche Quellen melden jeden Ladepunkt als eigene Location. Zusammengefügt wird in `StationAssembler`.
+- **Live-Station und Registerstation:** Die eine kommt aus einer Quelle, die Status melden kann, die andere nur aus dem Register. Auch eine Live-Station kann gerade „Status unbekannt" zeigen.
 
 ## 2. Bausteine
 
@@ -97,6 +99,9 @@ Operator                Station                   ChargePoint             Connec
 - **Eine gemeinsame Instanz** von `NearbyStations` für Handy und Auto: gleicher Stand, keine doppelten Abrufe. Abgerufen wird höchstens alle 45 Sekunden, außer du aktualisierst selbst.
 - **Erst nah, dann weit:** Beim ersten Abruf kommt zuerst der Umkreis von 5 km, danach bis zu 20 km. So steht schnell etwas auf dem Autodisplay.
 - **Laden und nachtragen:** OCPDB braucht für einen ganzen Umkreis Sekunden, für Änderungen Bruchteile. `source-ocpdb` lädt deshalb einmal vollständig und fragt danach nur Änderungen ab. Neu geladen wird nach einem Ortswechsel und spätestens nach 15 Minuten.
+- **Register ergänzt, stört nie:** Das Ladesäulenregister wird erst geladen, wenn die Live-Liste schon steht, und bleibt bis zu 24 Stunden im Arbeitsspeicher. Neu geladen wird nach einem Ortswechsel, nach einem Fehlschlag frühestens nach fünf Minuten. Ein Ausfall ist kein Problem, das die Oberfläche meldet.
+- **Dieselbe Säule in Register und Live-Daten:** gleiche EVSE-Kennung, oder gleiche Leistungsklasse (unter/ab 50 kW) und höchstens 50 m Abstand, bei gleicher Adresse 250 m. Betreibernamen zählen nicht, sie unterscheiden sich zu oft. Begründung in [PLAN.md](PLAN.md), Abschnitt 2.
+- **Unbekannter Status steht hinten:** Stationen, deren passende Ladepunkte alle unklar sind, kommen nach allen anderen, jeweils nach Entfernung. Im Auto erscheinen sie deshalb nur, wenn noch Zeilen frei sind.
 - **Dichte Gegenden:** Erst zählen, dann den Umkreis auf rund 250 Einträge verkleinern. Über 490 Einträgen begrenzt OCPDB die Abrufe. Gemeldet wird das tatsächlich abgedeckte Gebiet.
 - **Haupt-Thread frei halten:** Lesen und Bewerten laufen im Hintergrund. Android Auto meldet sonst „App reagiert nicht".
 - **Datenschutz:** Nur der auf rund 100 m gerundete Standort geht an OCPDB.

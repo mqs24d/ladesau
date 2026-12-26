@@ -16,26 +16,34 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 
+/** Welcher Teil von OCPDB gemeint ist. */
+internal enum class Feed(val parameter: String) {
+    /** Alle Quellen, die einen Status melden können. */
+    LIVE("exclude_source_uid"),
+
+    /** Nur das Ladesäulenregister der Bundesnetzagentur, ohne Status. */
+    REGISTER("source_uid"),
+}
+
 /** Die Abfragen an OCPDB. Kennt HTTP und Fehlercodes, aber keine Strategie. */
 internal class OcpdbApi(private val client: OkHttpClient) {
     private val baseUrl = "https://api.mobidata-bw.de/ocpdb/api/public/v1/".toHttpUrl()
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun count(area: SearchArea): Int = fetch(area, limit = 1).totalCount
+    suspend fun count(feed: Feed, area: SearchArea): Int = fetch(feed, area, limit = 1).totalCount
 
     /** Mit [changedSince] nur Locations, an denen sich seitdem etwas geändert hat. */
-    suspend fun locations(area: SearchArea, changedSince: Instant? = null): LocationsDto =
-        fetch(area, PAGE_LIMIT, changedSince)
+    suspend fun locations(feed: Feed, area: SearchArea, changedSince: Instant? = null): LocationsDto =
+        fetch(feed, area, PAGE_LIMIT, changedSince)
 
-    private suspend fun fetch(area: SearchArea, limit: Int, changedSince: Instant? = null): LocationsDto {
+    private suspend fun fetch(feed: Feed, area: SearchArea, limit: Int, changedSince: Instant? = null): LocationsDto {
         val url = baseUrl.newBuilder()
             .addPathSegment("locations")
             .addQueryParameter("lat", area.center.latitude.toString())
             .addQueryParameter("lon", area.center.longitude.toString())
             .addQueryParameter("radius", ceil(area.radius.meters).toInt().toString())
             .addQueryParameter("limit", limit.toString())
-            // Reine Registerdaten ohne Status; dieselben Säulen stehen dort oft doppelt.
-            .addQueryParameter("exclude_source_uid", "bnetza_api")
+            .addQueryParameter(feed.parameter, REGISTER_SOURCE)
             .apply { changedSince?.let { addQueryParameter("modified_since", it.truncatedTo(ChronoUnit.SECONDS).toString()) } }
             .build()
         val body = try {
@@ -61,6 +69,9 @@ internal class OcpdbApi(private val client: OkHttpClient) {
     companion object {
         /** Ab 500 Einträgen begrenzt OCPDB die Zahl der Abrufe. */
         const val PAGE_LIMIT = 490
+
+        /** So heißt das Ladesäulenregister bei OCPDB. */
+        const val REGISTER_SOURCE = "bnetza_api"
 
         /** Große Umkreise dauerten im Test bis zu 17 Sekunden. */
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()

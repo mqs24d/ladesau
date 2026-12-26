@@ -1,6 +1,7 @@
 package de.ladesau.domain.rules
 
 import de.ladesau.domain.*
+import de.ladesau.domain.model.Address
 import de.ladesau.domain.model.PointState
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -17,7 +18,7 @@ class StationAssemblerTest {
             listOf(
                 station("1", point("A")),
                 station("2", point("B"), operator = "EnBW"),
-                station("3", point("C"), metersNorth = 200.0),
+                station("3", point("C"), metersNorth = 200.0).copy(address = Address("Weg 2", "26121", "Oldenburg")),
             ),
         )
         assertEquals(3, result.size)
@@ -31,5 +32,14 @@ class StationAssemblerTest {
             ),
         )
         assertEquals(CHARGING, result.single().chargePoints.single().status.state)
+    }
+
+    @Test fun `gleiche Adresse desselben Betreibers ist auch bei größerem Abstand eine Station`() {
+        fun atWeg(id: String, meters: Double, street: String) =
+            station(id, point("P$id"), metersNorth = meters).copy(address = Address(street, "26121", "Oldenburg"))
+        val result = StationAssembler.assemble(
+            listOf(atWeg("1", 0.0, "Lange Straße 13"), atWeg("2", 170.0, "Lange Str. 13"), atWeg("3", 300.0, "Lange Str. 13")),
+        )
+        assertEquals(listOf(2, 1), result.map { it.chargePoints.size })
     }
 }

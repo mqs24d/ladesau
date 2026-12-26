@@ -46,4 +46,15 @@ class NearbyOverviewTest {
     @Test fun `vorgehende Uhr der Quelle ergibt null Minuten`() {
         assertEquals(PointAssessment.Occupied(OccupiedReason.CHARGING, Duration.ZERO), point("A", CHARGING, NOW.plusSeconds(30)).assess(NOW))
     }
+
+    @Test fun `ohne bekannten Status hinter allen anderen und nie empfohlen`() {
+        val result = overview(
+            station("register nah", point("A", PointState.NotReported), operator = "Pfalzwerke AG", metersNorth = 100.0),
+            station("register weit", point("B", PointState.NotReported), operator = "Pfalzwerke AG", metersNorth = 400.0),
+            station("defekt", point("C", PointState.OutOfService), metersNorth = 2_000.0),
+            station("voll", point("D", CHARGING, minutesAgo(5)), metersNorth = 1_000.0),
+        )
+        assertEquals(listOf("voll", "defekt", "register nah", "register weit"), result.stations.map { it.station.id.value })
+        assertNull(result.recommendation)
+    }
 }

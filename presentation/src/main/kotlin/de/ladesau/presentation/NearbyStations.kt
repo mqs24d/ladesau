@@ -4,12 +4,14 @@ import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.SearchArea
+import de.ladesau.domain.model.Station
 import de.ladesau.domain.port.PositionResult
 import de.ladesau.domain.port.PositionSource
 import de.ladesau.domain.port.StationSnapshot
 import de.ladesau.domain.port.StationSource
 import de.ladesau.domain.port.StationSourceException
 import de.ladesau.domain.rules.NearbyOverview
+import de.ladesau.domain.rules.RegisterSupplement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,11 +34,13 @@ public class NearbyStations(
     private val positionSource: PositionSource,
     private val clock: Clock = Clock.systemUTC(),
 ) {
-    private data class Sighting(val snapshot: StationSnapshot, val position: GeoPoint)
+    /** [snapshot] enthält auch die ergänzten Registerstationen, [live] nur, was die Quelle live meldet. */
+    private data class Sighting(val live: StationSnapshot, val snapshot: StationSnapshot, val position: GeoPoint)
 
     private val refreshing = Mutex()
     @Volatile private var lastSighting: Sighting? = null
     private var lastAttempt: Instant? = null
+    private var registered: List<Station> = emptyList()
 
     private val mutableState = MutableStateFlow(NearbyState())
     public val state: StateFlow<NearbyState> = mutableState.asStateFlow()
@@ -60,6 +64,8 @@ public class NearbyStations(
         try {
             val problem = load()
             showAssessment { it.copy(problem = problem) }
+            // Erst wenn die Live-Daten zu sehen sind: Auf das Register soll niemand warten.
+            if (problem == null) addRegister()
             completed = true
         } finally {
             // Abgebrochen, z. B. weil die Oberfläche verschwand: Der nächste Versuch darf sofort starten.
@@ -98,7 +104,25 @@ public class NearbyStations(
     }
 
     private suspend fun look(position: GeoPoint, radius: Distance) {
-        lastSighting = Sighting(stationSource.stationsIn(SearchArea(position, radius)), position)
+        lastSighting = sighting(stationSource.stationsIn(SearchArea(position, radius)), position)
+    }
+
+    /** Fällt das Register aus, bleibt es bei den Live-Daten und dem, was wir vom Register schon kennen. */
+    private suspend fun addRegister() {
+        val current = lastSighting ?: return
+        val latest = try {
+            stationSource.registeredIn(current.live.coveredArea)
+        } catch (_: StationSourceException) {
+            return
+        }
+        if (latest === registered) return
+        registered = latest
+        lastSighting = sighting(current.live, current.position)
+        showAssessment { it }
+    }
+
+    private suspend fun sighting(live: StationSnapshot, position: GeoPoint): Sighting = withContext(Dispatchers.Default) {
+        Sighting(live, live.copy(stations = live.stations + RegisterSupplement.missing(registered, live)), position)
     }
 
     /**
