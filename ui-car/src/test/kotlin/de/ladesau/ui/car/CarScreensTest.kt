@@ -3,6 +3,7 @@ package de.ladesau.ui.car
 import android.app.Application
 import androidx.car.app.HandshakeInfo
 import androidx.car.app.OnDoneCallback
+import androidx.car.app.Screen
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
@@ -14,12 +15,14 @@ import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.testing.TestCarContext
 import androidx.car.app.testing.TestScreenManager
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ApplicationProvider
 import de.ladesau.domain.model.*
 import de.ladesau.domain.port.*
 import de.ladesau.presentation.NearbyStations
 import de.ladesau.ui.map.MapContent
 import de.ladesau.ui.map.MarkerStatus
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -102,13 +105,19 @@ class CarScreensTest(private val carApi: Int) {
         manager.push(screen)
         val list = (template as MapWithContentTemplate).contentTemplate as ListTemplate
         list.header!!.endHeaderActions.single().onClickDelegate!!.sendClick(done)
-        val until = System.nanoTime() + 5_000_000_000
-        do {
-            ShadowLooper.idleMainLooper()
-            Thread.sleep(10)
-        } while (manager.screensRemoved.isEmpty() && System.nanoTime() < until)
+        finishWork(manager.screensPushed.last())
         assertTrue("Der Zwischenbildschirm räumt sich weg", manager.screensRemoved.single() is RefreshScreen)
     }
+
+    /** Lässt den Haupt-Thread laufen, bis der Bildschirm nichts mehr zu tun hat. Hängt an keiner Zeitgrenze. */
+    private fun finishWork(screen: Screen) {
+        val work = screen.lifecycleScope.coroutineContext.job
+        while (work.children.any { it.isActive }) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(1)
+        }
+    }
+
     private fun titles(screen: NearbyScreen) = rows(screen).map { it.title.toString() }
 
     /** Ohne freie Aktualisierung gelten die strengeren Regeln. */
@@ -349,6 +358,24 @@ class CarScreensTest(private val carApi: Int) {
         manager.reset()
         header(screen(refreshIsFree = true)).endHeaderActions.single().onClickDelegate!!.sendClick(done)
         assertTrue("Freie Aktualisierung braucht keinen Umweg", manager.screensPushed.isEmpty())
+    }
+
+    @Test fun `der Zwischenbildschirm fragt erst ab, wenn er auf dem Stapel liegt, und räumt sich dann weg`() {
+        assumeTrue(hasOwnMap)
+        val manager = carContext.getCarService(TestScreenManager::class.java)
+        carContext.lifecycleOwner.mRegistry.currentState = Lifecycle.State.RESUMED
+        manager.push(screen())
+        var questions = 0
+        beforeAnswer = { questions++ }
+
+        val between = RefreshScreen(carContext, nearby) {}
+        ShadowLooper.idleMainLooper()
+        assertEquals("Ein fertiger Abruf könnte ihn hier noch nicht schließen", 0, questions)
+
+        manager.push(between)
+        finishWork(between)
+        assertTrue(questions > 0)
+        assertSame(between, manager.screensRemoved.single())
     }
 
     companion object {
