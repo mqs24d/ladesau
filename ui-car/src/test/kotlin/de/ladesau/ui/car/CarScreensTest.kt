@@ -1,29 +1,46 @@
 package de.ladesau.ui.car
 
 import android.app.Application
+import androidx.car.app.HandshakeInfo
+import androidx.car.app.OnDoneCallback
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.PlaceListMapTemplate
 import androidx.car.app.model.Row
+import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.testing.TestCarContext
+import androidx.car.app.testing.TestScreenManager
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import de.ladesau.domain.model.*
 import de.ladesau.domain.port.*
 import de.ladesau.presentation.NearbyStations
+import de.ladesau.ui.map.MapContent
+import de.ladesau.ui.map.MarkerStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 import java.time.Instant
 
 @Suppress("DEPRECATION")
-@RunWith(RobolectricTestRunner::class)
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
-class CarScreensTest {
+class CarScreensTest(private val carApi: Int) {
     private val home = GeoPoint(53.14, 8.21)
     private val carContext = TestCarContext.createCarContext(ApplicationProvider.getApplicationContext())
+        .apply { updateHandshakeInfo(HandshakeInfo("de.ladesau.test", carApi)) }
+    private val hasOwnMap = carApi >= 7
+
+    /** Was zuletzt an die eigene Karte ging. */
+    private var onMap: MapContent? = null
     private var position: PositionResult = PositionResult.Found(home)
     private var stations = listOf(
         station("voll", 0.01, PointState.Occupied(OccupiedReason.CHARGING)),
@@ -61,11 +78,41 @@ class CarScreensTest {
 
     private fun refresh() = runBlocking { nearby.refresh(force = true) }
     private fun rows(screen: NearbyScreen) =
-        (screen.onGetTemplate() as PlaceListMapTemplate).itemList!!.items.map { it as Row }
+        itemList(screen.onGetTemplate())!!.items.map { it as Row }
+
+    /** `null`, solange die Liste noch lädt. */
+    private fun itemList(template: Template): ItemList? =
+        if (hasOwnMap) {
+            ((template as MapWithContentTemplate).contentTemplate as ListTemplate).singleList
+        } else {
+            (template as PlaceListMapTemplate).itemList
+        }
+
+    /** Drückt „Aktualisieren", so wie es die jeweilige Vorlage anbietet, und wartet auf die neue Liste. */
+    private fun pressRefresh(screen: NearbyScreen) {
+        val template = screen.onGetTemplate()
+        val done = object : OnDoneCallback {}
+        if (!hasOwnMap) {
+            (template as PlaceListMapTemplate).onContentRefreshDelegate!!.sendContentRefreshRequested(done)
+            ShadowLooper.idleMainLooper()
+            return
+        }
+        val manager = carContext.getCarService(TestScreenManager::class.java)
+        carContext.lifecycleOwner.mRegistry.currentState = Lifecycle.State.RESUMED
+        manager.push(screen)
+        val list = (template as MapWithContentTemplate).contentTemplate as ListTemplate
+        list.header!!.endHeaderActions.single().onClickDelegate!!.sendClick(done)
+        val until = System.nanoTime() + 5_000_000_000
+        do {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(10)
+        } while (manager.screensRemoved.isEmpty() && System.nanoTime() < until)
+        assertTrue("Der Zwischenbildschirm räumt sich weg", manager.screensRemoved.single() is RefreshScreen)
+    }
     private fun titles(screen: NearbyScreen) = rows(screen).map { it.title.toString() }
 
     /** Ohne freie Aktualisierung gelten die strengeren Regeln. */
-    private fun screen(refreshIsFree: Boolean = false) = NearbyScreen(carContext, nearby) { refreshIsFree }
+    private fun screen(refreshIsFree: Boolean = false) = NearbyScreen(carContext, nearby, { onMap = it }) { refreshIsFree }
 
     @Test fun `Empfehlung steht oben, Dauer nur im Text`() {
         refresh()
@@ -164,9 +211,7 @@ class CarScreensTest {
         assertEquals("erste Liste und zwei Änderungen", 3, steps)
         assertTrue(rows(screen).drop(1).all { texts(it)[0] == "nicht im Umkreis" })
 
-        (screen.onGetTemplate() as PlaceListMapTemplate).onContentRefreshDelegate!!
-            .sendContentRefreshRequested(object : androidx.car.app.OnDoneCallback {})
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        pressRefresh(screen)
         assertEquals(90, kilometre(rows(screen)[0]))
         assertTrue("Hinfahren" in texts(rows(screen)[0])[0])
     }
@@ -201,7 +246,7 @@ class CarScreensTest {
     private fun recordLists(screen: NearbyScreen): List<List<String>> {
         val lists = mutableListOf<List<String>>()
         fun draw() {
-            val list = (screen.onGetTemplate() as PlaceListMapTemplate).itemList ?: return
+            val list = itemList(screen.onGetTemplate()) ?: return
             val titles = list.items.map { (it as Row).title.toString() }
             if (titles != lists.lastOrNull()) lists += titles
         }
@@ -255,7 +300,63 @@ class CarScreensTest {
         assertEquals(listOf(10, 20, 5, 15, 25, 2), after.map(::kilometre))
     }
 
-    private companion object {
-        const val KM_PER_DEGREE = 111.195
+    @Test fun `die eigene Karte zeigt jede Zeile mit derselben Nummer, am selben Ort und mit demselben Status`() {
+        assumeTrue(hasOwnMap)
+        stations = listOf(
+            station("voll", 0.01, PointState.Occupied(OccupiedReason.CHARGING)),
+            station("frei", 0.02, PointState.Free),
+            station("defekt", 0.03, PointState.OutOfService),
+            station("unbekannt", 0.04, PointState.NotReported),
+        )
+        refresh()
+        val rows = rows(screen())
+        val markers = onMap!!.markers
+        assertEquals(listOf("frei", "voll", "defekt", "unbekannt"), rows.map { it.title.toString().substringAfter("· ") })
+        assertEquals(listOf("frei", "voll", "defekt", "unbekannt"), markers.map { it.station.value })
+        assertEquals(listOf(1, 2, 3, 4), markers.map { it.number })
+        assertEquals(
+            listOf(MarkerStatus.FREE, MarkerStatus.OCCUPIED, MarkerStatus.OUT_OF_SERVICE, MarkerStatus.UNKNOWN),
+            markers.map { it.status },
+        )
+        assertEquals(listOf(true, false, false, false), markers.map { it.isRecommended })
+        assertEquals(stations.associate { it.id to it.position }, markers.associate { it.station to it.position })
+        assertEquals(home, onMap!!.ownPosition)
+        assertTrue("Jede Zeile trägt ihre Markierung", rows.all { it.image != null })
+    }
+
+    @Test fun `die eigene Karte bleibt im Umkreis und zeigt Veraltetes als unbekannt`() {
+        assumeTrue(hasOwnMap)
+        stationsAlongTheRoad()
+        val screen = screen()
+        for (minute in 0..45) { driveTo(minute * 2.0); rows(screen) }
+        assertTrue(rows(screen).drop(1).all { texts(it)[0] == "nicht im Umkreis" })
+        assertTrue(onMap!!.markers.all { it.status == MarkerStatus.UNKNOWN && !it.isRecommended })
+        assertTrue(onMap!!.focus.all { onMap!!.ownPosition.distanceTo(it).meters <= 20_100 })
+    }
+
+    @Test fun `Aktualisieren neben der eigenen Karte kostet keinen Schritt`() {
+        assumeTrue(hasOwnMap)
+        stationsAlongTheRoad()
+        val manager = carContext.getCarService(TestScreenManager::class.java)
+        val strict = screen()
+        refresh()
+        val header = { screen: NearbyScreen ->
+            ((screen.onGetTemplate() as MapWithContentTemplate).contentTemplate as ListTemplate).header!!
+        }
+        val done = object : OnDoneCallback {}
+        header(strict).endHeaderActions.single().onClickDelegate!!.sendClick(done)
+        assertTrue("Umweg über einen Zwischenbildschirm", manager.screensPushed.single() is RefreshScreen)
+        manager.reset()
+        header(screen(refreshIsFree = true)).endHeaderActions.single().onClickDelegate!!.sendClick(done)
+        assertTrue("Freie Aktualisierung braucht keinen Umweg", manager.screensPushed.isEmpty())
+    }
+
+    companion object {
+        private const val KM_PER_DEGREE = 111.195
+
+        /** 6: Googles Listenkarte. 7: Liste neben unserer eigenen Karte. Alle Regeln gelten für beide. */
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "Car-API {0}")
+        fun carApis() = listOf(6, 7)
     }
 }

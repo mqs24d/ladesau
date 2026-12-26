@@ -20,6 +20,7 @@ rootProject.name = "ladesau"
 include(":domain")
 include(":source-ocpdb")
 include(":presentation")
+include(":ui-map")
 include(":ui-phone")
 include(":ui-car")
 include(":app")

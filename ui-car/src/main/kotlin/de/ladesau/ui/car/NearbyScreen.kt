@@ -9,10 +9,13 @@ import androidx.car.app.Screen
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarColor
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.CarLocation
 import androidx.car.app.model.Distance
 import androidx.car.app.model.DistanceSpan
+import androidx.car.app.model.Header
 import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Metadata
 import androidx.car.app.model.ParkedOnlyOnClickListener
@@ -21,7 +24,9 @@ import androidx.car.app.model.PlaceListMapTemplate
 import androidx.car.app.model.PlaceMarker
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.versioning.CarAppApiLevels
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.lifecycleScope
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.rules.NearbyOverview
@@ -29,13 +34,24 @@ import de.ladesau.domain.rules.NearbyStation
 import de.ladesau.presentation.NearbyStations
 import de.ladesau.presentation.Problem
 import de.ladesau.presentation.Wording
+import de.ladesau.ui.map.MapContent
+import de.ladesau.ui.map.MarkerIcon
+import de.ladesau.ui.map.MarkerStatus
+import de.ladesau.ui.map.StationMarker
+import de.ladesau.ui.map.marker
 import kotlinx.coroutines.launch
 
-/** Startbildschirm im Auto: Liste und Karte, Empfehlung als erste Zeile. */
-@Suppress("DEPRECATION") // Googles fertige Listenkarte; eine eigene Karte folgt in Phase 3.
+/**
+ * Startbildschirm im Auto: Liste und Karte, Empfehlung als erste Zeile.
+ *
+ * Ab Car-API 7 steht neben der Liste unsere eigene Karte, davor Googles fertige Listenkarte.
+ * Zeilen und Reihenfolge sind in beiden Fällen gleich.
+ */
+@Suppress("DEPRECATION") // PlaceListMapTemplate für Autos ohne eigene Karte
 internal class NearbyScreen(
     carContext: CarContext,
     private val nearby: NearbyStations,
+    private val showOnMap: (MapContent) -> Unit = {},
     private val refreshIsFree: () -> Boolean = { carContext.allowsFreeRefresh() },
 ) : Screen(carContext) {
     private val order = PinnedOrder()
@@ -52,59 +68,105 @@ internal class NearbyScreen(
         return when {
             overview != null && position != null -> stationList(overview, position, isComplete = !state.isRefreshing)
             problem != null -> problemMessage(problem)
-            else -> PlaceListMapTemplate.Builder().setTitle(TITLE).setHeaderAction(Action.APP_ICON).setLoading(true).build()
+            else -> loading()
         }
+    }
+
+    private fun loading(): Template = if (carContext.allowsOwnMap()) {
+        withOwnMap(ListTemplate.Builder().setHeader(Header.Builder().setTitle(TITLE).setStartHeaderAction(Action.APP_ICON).build()).setLoading(true))
+    } else {
+        PlaceListMapTemplate.Builder().setTitle(TITLE).setHeaderAction(Action.APP_ICON).setLoading(true).build()
     }
 
     private fun stationList(overview: NearbyOverview, position: GeoPoint, isComplete: Boolean): Template {
-        val limit = carContext.getCarService(ConstraintManager::class.java)
-            .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
+        val arrangement = order.arrange(overview, position, rowLimit(), refreshIsFree(), isComplete)
+        val lines = arrangement.rows.mapIndexed { index, station -> line(index, station, arrangement) }
         val items = ItemList.Builder().setNoItemsMessage(Wording.nothingFound(overview))
-        val arrangement = order.arrange(overview, position, limit, refreshIsFree(), isComplete)
-        arrangement.rows.forEachIndexed { index, station ->
-            val id = station.station.id
-            items.addItem(
-                when {
-                    index == 0 && arrangement.needsRefresh -> row(1, station, "Aktualisieren ↻", isCurrent = false)
-                    id in arrangement.outOfReach -> row(index + 1, station, "nicht im Umkreis", isCurrent = false)
-                    id == arrangement.recommended -> row(index + 1, station, "Hinfahren · ${station.availability.free} frei")
-                    else -> row(index + 1, station, Wording.availability(station.availability))
-                },
-            )
+        lines.forEach { items.addItem(row(it)) }
+        if (!carContext.allowsOwnMap()) {
+            return PlaceListMapTemplate.Builder()
+                .setTitle(TITLE)
+                .setHeaderAction(Action.APP_ICON)
+                .setItemList(items.build())
+                .setCurrentLocationEnabled(true)
+                .setOnContentRefreshListener { sortAndRefresh() }
+                .build()
         }
-        return PlaceListMapTemplate.Builder()
+        // Was nicht mehr im Umkreis liegt, darf den Ausschnitt nicht in die Länge ziehen.
+        val inReach = arrangement.rows.filter { it.station.id !in arrangement.outOfReach }
+        showOnMap(
+            MapContent(
+                markers = lines.map { it.marker },
+                ownPosition = position,
+                focus = listOf(position) + inReach.map { it.station.position },
+                takenAt = overview.takenAt,
+            ),
+        )
+        val header = Header.Builder()
             .setTitle(TITLE)
-            .setHeaderAction(Action.APP_ICON)
-            .setItemList(items.build())
-            .setCurrentLocationEnabled(true)
-            .setOnContentRefreshListener {
-                order.release()
-                invalidate()
-                retry()
-            }
+            .setStartHeaderAction(Action.APP_ICON)
+            .addEndHeaderAction(refreshAction())
             .build()
+        return withOwnMap(ListTemplate.Builder().setHeader(header).setSingleList(items.build()))
+    }
+
+    private fun withOwnMap(list: ListTemplate.Builder): Template =
+        MapWithContentTemplate.Builder().setContentTemplate(list.build()).build()
+
+    private fun rowLimit(): Int {
+        val limits = carContext.getCarService(ConstraintManager::class.java)
+        val besideMap = limits.getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
+        // Neben der eigenen Karte steht eine gewöhnliche Liste, also gilt auch deren Grenze.
+        return if (carContext.allowsOwnMap()) {
+            minOf(besideMap, limits.getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST))
+        } else {
+            besideMap
+        }
+    }
+
+    /** Eine Zeile und ihre Markierung. Beide tragen dieselbe Nummer und denselben Status. */
+    private class Line(val station: NearbyStation, val status: String, val isCurrent: Boolean, val marker: StationMarker)
+
+    private fun line(index: Int, station: NearbyStation, arrangement: Arrangement): Line {
+        val id = station.station.id
+        val isRecommended = id == arrangement.recommended
+        val (status, isCurrent) = when {
+            index == 0 && arrangement.needsRefresh -> "Aktualisieren ↻" to false
+            id in arrangement.outOfReach -> "nicht im Umkreis" to false
+            isRecommended -> "Hinfahren · ${station.availability.free} frei" to true
+            else -> Wording.availability(station.availability) to true
+        }
+        return Line(station, status, isCurrent, station.marker(index + 1, isRecommended && isCurrent, isCurrent))
     }
 
     /** Der Titel hängt nur von der Station ab, denn neue Titel können als Schritt zählen. */
-    private fun row(number: Int, station: NearbyStation, status: String, isCurrent: Boolean = true): Row {
-        val position = station.station.position
-        val marker = PlaceMarker.Builder()
-            .setLabel(number.toString())
-            .setColor(if (isCurrent && station.availability.free > 0) CarColor.GREEN else CarColor.SECONDARY)
-            .build()
+    private fun row(line: Line): Row {
+        val station = line.station
         // Eine Zeile fasst neben der Karte nur rund 17 Zeichen.
-        return Row.Builder()
+        val row = Row.Builder()
             .setTitle(Wording.title(station.station))
-            .addText(status)
-            .addText(details(station, isCurrent))
-            .setMetadata(
-                Metadata.Builder()
-                    .setPlace(Place.Builder(CarLocation.create(position.latitude, position.longitude)).setMarker(marker).build())
-                    .build(),
-            )
+            .addText(line.status)
+            .addText(details(station, line.isCurrent))
             .setBrowsable(true)
             .setOnClickListener { screenManager.push(StationScreen(carContext, nearby, station.station.id)) }
+        if (carContext.allowsOwnMap()) {
+            val icon = IconCompat.createWithBitmap(MarkerIcon.badge(carContext, line.marker))
+            row.setImage(CarIcon.Builder(icon).build(), Row.IMAGE_TYPE_SMALL)
+        } else {
+            row.setMetadata(placeOf(line))
+        }
+        return row.build()
+    }
+
+    /** Daraus zeichnet Googles Listenkarte ihre Markierung. */
+    private fun placeOf(line: Line): Metadata {
+        val position = line.station.station.position
+        val marker = PlaceMarker.Builder()
+            .setLabel(line.marker.number.toString())
+            .setColor(if (line.marker.status == MarkerStatus.FREE) CarColor.GREEN else CarColor.SECONDARY)
             .build()
+        val place = Place.Builder(CarLocation.create(position.latitude, position.longitude)).setMarker(marker).build()
+        return Metadata.Builder().setPlace(place).build()
     }
 
     private fun details(station: NearbyStation, isCurrent: Boolean): CharSequence = withDistance(
@@ -120,6 +182,20 @@ internal class NearbyScreen(
     private fun withDistance(station: NearbyStation, text: String) = SpannableString("  · $text").apply {
         val distance = Distance.create(station.distance.meters / 1_000, Distance.UNIT_KILOMETERS_P1)
         setSpan(DistanceSpan.create(distance), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+    }
+
+    private fun refreshAction(): Action = Action.Builder()
+        .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_refresh)).build())
+        .setOnClickListener {
+            if (refreshIsFree()) sortAndRefresh() else screenManager.push(RefreshScreen(carContext, nearby, order::release))
+        }
+        .build()
+
+    /** Sortiert sofort neu, frische Daten folgen. */
+    private fun sortAndRefresh() {
+        order.release()
+        invalidate()
+        retry()
     }
 
     private fun retry() {
@@ -151,3 +227,6 @@ internal class NearbyScreen(
 /** Ob neue Listeninhalte ohne Schritt erlaubt sind. Die Abfrage gibt es erst ab Car-API 6. */
 private fun CarContext.allowsFreeRefresh(): Boolean =
     carAppApiLevel >= CarAppApiLevels.LEVEL_6 && getCarService(ConstraintManager::class.java).isAppDrivenRefreshEnabled
+
+/** Ob neben der Liste unsere eigene Karte stehen darf. */
+internal fun CarContext.allowsOwnMap(): Boolean = carAppApiLevel >= CarAppApiLevels.LEVEL_7

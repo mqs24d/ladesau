@@ -23,8 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import de.ladesau.domain.model.Station
+import de.ladesau.domain.model.StationId
 import de.ladesau.presentation.NearbyStationsProvider
 import de.ladesau.presentation.StationLinks
+import de.ladesau.ui.map.MapCamera
 import kotlinx.coroutines.launch
 
 class PhoneActivity : ComponentActivity() {
@@ -39,6 +41,8 @@ class PhoneActivity : ComponentActivity() {
             LadesauTheme {
                 val state by nearby.state.collectAsStateWithLifecycle()
                 var openStationId by rememberSaveable { mutableStateOf<String?>(null) }
+                var view by rememberSaveable { mutableStateOf(NearbyView.LIST) }
+                var camera by rememberSaveable { mutableStateOf<MapCamera?>(null) }
                 val scope = rememberCoroutineScope()
                 val refresh: () -> Unit = { scope.launch { nearby.refresh(force = true) } }
                 val askForLocation = rememberLauncherForActivityResult(RequestMultiplePermissions()) { refresh() }
@@ -48,15 +52,14 @@ class PhoneActivity : ComponentActivity() {
                     BackHandler { openStationId = null }
                     StationDetail(open, onBack = { openStationId = null }, onNavigate = { navigateTo(open.station) })
                 } else {
-                    NearbyList(
-                        state = state,
-                        onOpen = { openStationId = it.value },
-                        onNeed = nearby::changeNeed,
-                        onRefresh = refresh,
-                        onAskForLocation = {
-                            askForLocation.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
-                        },
-                    )
+                    val onAskForLocation = { askForLocation.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)) }
+                    val onOpen = { id: StationId -> openStationId = id.value }
+                    when (view) {
+                        NearbyView.LIST -> NearbyList(state, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it })
+                        NearbyView.MAP -> NearbyMapPage(
+                            state, camera, { camera = it }, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it },
+                        )
+                    }
                 }
             }
         }
