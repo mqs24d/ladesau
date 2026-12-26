@@ -168,10 +168,11 @@ class StationMap(
 
     fun show(content: MapContent) {
         if (this.content == content) return
+        val isFirst = this.content == null
         this.content = content
         val failure = failedAt
         // Neue Daten heißen: Das Netz ist da, also lohnt ein neuer Versuch mit der richtigen Karte.
-        if (failure != null && failure.takenAt != content.takenAt) loadStyle() else draw()
+        if (isFirst || (failure != null && failure.takenAt != content.takenAt)) loadStyle() else draw()
     }
 
     /** Hält die Quellenangabe in dem Teil der Karte, den nichts verdeckt. */
@@ -214,6 +215,8 @@ class StationMap(
     private fun loadStyle() {
         colorCredit()
         val map = map ?: return
+        // Ohne Inhalt fehlt auch der Ausschnitt, und die ganze Welt wäre zu sehen. Bis dahin bleibt der leere Grund.
+        if (content == null) return
         style = null
         failedAt = null
         mapView.removeCallbacks(giveUpWaiting)

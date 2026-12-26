@@ -343,6 +343,17 @@ class CarScreensTest(private val carApi: Int) {
         assertTrue(onMap!!.focus.all { onMap!!.ownPosition.distanceTo(it).meters <= 20_100 })
     }
 
+    @Test fun `die eigene Karte wählt nur dich, die Empfehlung und die nächsten Stationen ins Bild`() {
+        assumeTrue(hasOwnMap)
+        // Ein Drittel Kilometer Abstand, nur die sechste Station ist frei.
+        stations = (1..6).map { station("s$it", it * 0.003, if (it == 6) PointState.Free else PointState.Occupied(OccupiedReason.CHARGING)) }
+        refresh()
+        val rows = rows(screen())
+        assertEquals("Auf der Karte bleiben alle", rows.size, onMap!!.markers.size)
+        val inView = listOf("s6", "s1", "s2", "s3", "s4").map { id -> stations.single { it.id.value == id }.position }
+        assertEquals(listOf(home) + inView, onMap!!.focus)
+    }
+
     @Test fun `Aktualisieren neben der eigenen Karte kostet keinen Schritt`() {
         assumeTrue(hasOwnMap)
         stationsAlongTheRoad()

@@ -38,6 +38,7 @@ import de.ladesau.ui.map.MapContent
 import de.ladesau.ui.map.MarkerIcon
 import de.ladesau.ui.map.MarkerStatus
 import de.ladesau.ui.map.StationMarker
+import de.ladesau.ui.map.focusOn
 import de.ladesau.ui.map.marker
 import kotlinx.coroutines.launch
 
@@ -93,12 +94,12 @@ internal class NearbyScreen(
                 .build()
         }
         // Was nicht mehr im Umkreis liegt, darf den Ausschnitt nicht in die Länge ziehen.
-        val inReach = arrangement.rows.filter { it.station.id !in arrangement.outOfReach }
+        val inReach = lines.filter { it.station.station.id !in arrangement.outOfReach }
         showOnMap(
             MapContent(
                 markers = lines.map { it.marker },
                 ownPosition = position,
-                focus = listOf(position) + inReach.map { it.station.position },
+                focus = focusOn(position, inReach.map { it.marker }),
                 takenAt = overview.takenAt,
             ),
         )
