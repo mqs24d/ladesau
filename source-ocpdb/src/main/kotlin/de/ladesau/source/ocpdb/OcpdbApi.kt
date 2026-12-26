@@ -1,0 +1,71 @@
+package de.ladesau.source.ocpdb
+
+import de.ladesau.domain.model.SearchArea
+import de.ladesau.domain.port.StationSourceException
+import de.ladesau.domain.port.StationSourceException.Reason
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
+
+/** Die Abfragen an OCPDB. Kennt HTTP und Fehlercodes, aber keine Strategie. */
+internal class OcpdbApi(private val client: OkHttpClient) {
+    private val baseUrl = "https://api.mobidata-bw.de/ocpdb/api/public/v1/".toHttpUrl()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun count(area: SearchArea): Int = fetch(area, limit = 1).totalCount
+
+    /** Mit [changedSince] nur Locations, an denen sich seitdem etwas geändert hat. */
+    suspend fun locations(area: SearchArea, changedSince: Instant? = null): LocationsDto =
+        fetch(area, PAGE_LIMIT, changedSince)
+
+    private suspend fun fetch(area: SearchArea, limit: Int, changedSince: Instant? = null): LocationsDto {
+        val url = baseUrl.newBuilder()
+            .addPathSegment("locations")
+            .addQueryParameter("lat", area.center.latitude.toString())
+            .addQueryParameter("lon", area.center.longitude.toString())
+            .addQueryParameter("radius", ceil(area.radius.meters).toInt().toString())
+            .addQueryParameter("limit", limit.toString())
+            // Reine Registerdaten ohne Status; dieselben Säulen stehen dort oft doppelt.
+            .addQueryParameter("exclude_source_uid", "bnetza_api")
+            .apply { changedSince?.let { addQueryParameter("modified_since", it.truncatedTo(ChronoUnit.SECONDS).toString()) } }
+            .build()
+        val body = try {
+            runInterruptible(Dispatchers.IO) {
+                client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                    when {
+                        response.code == 429 -> throw StationSourceException(Reason.RATE_LIMITED)
+                        !response.isSuccessful -> throw StationSourceException(Reason.UNREACHABLE)
+                        else -> response.body.string()
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            throw StationSourceException(Reason.UNREACHABLE, e)
+        }
+        return try {
+            json.decodeFromString<LocationsDto>(body)
+        } catch (e: SerializationException) {
+            throw StationSourceException(Reason.UNUSABLE_ANSWER, e)
+        }
+    }
+
+    companion object {
+        /** Ab 500 Einträgen begrenzt OCPDB die Zahl der Abrufe. */
+        const val PAGE_LIMIT = 490
+
+        /** Große Umkreise dauerten im Test bis zu 17 Sekunden. */
+        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .callTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+}

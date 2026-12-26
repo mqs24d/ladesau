@@ -1,0 +1,38 @@
+package de.ladesau.ui.car
+
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import androidx.car.app.CarAppService
+import androidx.car.app.Screen
+import androidx.car.app.Session
+import androidx.car.app.validation.HostValidator
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import de.ladesau.presentation.NearbyStations
+import de.ladesau.presentation.NearbyStationsProvider
+import kotlinx.coroutines.launch
+
+/** Einstieg für Android Auto. */
+class LadesauCarService : CarAppService() {
+    override fun createHostValidator(): HostValidator =
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
+        } else {
+            HostValidator.Builder(applicationContext)
+                .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
+                .build()
+        }
+
+    @Deprecated("Deprecated in Java")
+    override fun onCreateSession(): Session = CarSession((application as NearbyStationsProvider).nearbyStations)
+}
+
+internal class CarSession(private val nearby: NearbyStations) : Session() {
+    override fun onCreateScreen(intent: Intent): Screen {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { nearby.keepFresh() }
+        }
+        return NearbyScreen(carContext, nearby)
+    }
+}
