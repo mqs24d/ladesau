@@ -205,6 +205,11 @@ Du wählst einmal deine Tarife, zum Beispiel „EWE Go" und „EnBW M". Die App 
 - Beobachten: Meldung, sobald an der gewählten Station etwas frei wird
 - Favoriten
 - Weitere Tarife
+- **Schweinchen-Symbol** für auffällig lange Ladungen: Jemand belegt einen Schnellladepunkt (ab 50 kW) deutlich länger als erwartbar. Idee von Thomas, passt zum Namen.
+  - Gilt nur für Schnelllader, nie für langsame Punkte. Dort ist langes Parken normal.
+  - Die Grenze ist noch offen. Momentaufnahme vom 26.12.2026 (Böblingen und Oldenburg, 133 laufende Belegungen): 44 dauerten schon über 90 Minuten, 36 über 2 Stunden, 8 über 4 Stunden. Vorschlag zum Start: 2 Stunden, danach anhand von mehr Daten je Leistungsklasse nachstellen.
+  - Über 4 Stunden gilt eine Belegung bisher als „unklar", weil auch eine hängende Meldung dahinterstecken kann. Zu entscheiden: Schweinchen, „unklar" oder beides.
+  - Im Modell ist das eine Einschätzung (`PointAssessment`), keine Meldung. Handy und Auto zeigen dasselbe Symbol, immer mit Text daneben.
 
 **Ideen für später**
 - Prognose für den Ankunftszeitpunkt statt für jetzt
@@ -312,7 +317,9 @@ Offen aus Phase 1:
 - **Karte im Auto:** Googles fertige Listenkarte zeigt unsere Markierungen und den eigenen Standort im Simulator nicht an. Ursache unbekannt. Die für Phase 3 geplante eigene Karte ersetzt sie.
 - **„Ladesau reagiert nicht":** trat einmal beim allerersten Start auf und ließ sich nicht wiederholen. Rechenarbeit läuft seitdem im Hintergrund; beim nächsten Test darauf achten.
 - **Reihenfolge der Liste** bleibt bis zum eigenen Aktualisieren stehen. Bei langer Fahrt zeigt sie also nicht von selbst die nun nächsten Stationen.
-- Stationen, die nur im Ladesäulenregister stehen, fehlen noch.
+- **Stationen ohne Live-Daten fehlen**, zum Beispiel die Pfalzwerke am Wilhelmine-Reichard-Weg 11 in Böblingen (von Thomas bemerkt). OCPDB kennt sie nur aus dem Ladesäulenregister, eine Live-Quelle hat dort bundesweit keine Pfalzwerke-Station. Die App lässt das Register bisher ganz weg, weil es viele Säulen doppelt enthält. Stichprobe 10 km um Böblingen: 8 von 13 Schnelllade-Standorten im Register haben im Umkreis von 100 m keine Station mit Live-Quelle.
+  - Lösung: Registerstationen ergänzen, wenn keine Live-Station in der Nähe liegt. Sie zeigen „Status unbekannt", ohne Empfehlung und hinter Stationen mit bekanntem Status.
+  - Prüfen: Lassen sich Live-Daten der Pfalzwerke über die Mobilithek beziehen?
 
 Eine erste Prognose lässt sich sofort aus dem Archiv bauen. Für EWE Go fehlen noch Daten: Ab etwa Mitte Januar 2027 liegen vier zusammenhängende Wochen vor, dann neu prüfen.
 
