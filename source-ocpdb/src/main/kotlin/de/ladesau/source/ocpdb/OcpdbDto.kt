@@ -26,6 +26,16 @@ internal data class LocationDto(
 )
 
 @Serializable
+internal data class SourcesDto(val items: List<SourceDto>)
+
+@Serializable
+internal data class SourceDto(
+    val uid: String,
+    /** Veröffentlichung der letzten Lieferung, siehe [OcpdbDeliveries]. */
+    @SerialName("realtime_data_updated_at") val realtimeDataUpdatedAt: String? = null,
+)
+
+@Serializable
 internal data class CoordinatesDto(val lat: Double, val lon: Double)
 
 @Serializable
