@@ -264,7 +264,7 @@ Tarifliste (gepflegte Datei) ─────────────────
 | Sprache | Kotlin | Standard für Android und Android Auto |
 | Handy-Oberfläche | Jetpack Compose, Material 3 | eigene Gestaltung ohne Altlasten |
 | Auto-Oberfläche | Car App Library, Kategorie POI | einziger Weg für Karte und Liste in dieser Art App |
-| Karte | MapLibre mit OpenStreetMap-Daten | keine Google-Kartenkosten; der Kartenanbieter ist noch zu wählen |
+| Karte | MapLibre mit OpenStreetMap-Daten | keine Google-Kartenkosten; Kacheln und Stile von OpenFreeMap, siehe unten |
 | Lokaler Speicher | Room | Favoriten, Tarife, letzter Stand |
 
 **Aufbau in Bausteinen:** Begriffe, Module und ihre Regeln stehen in [ARCHITEKTUR.md](ARCHITEKTUR.md). Kern: Fachlogik ohne Android, Datenquelle austauschbar, Handy und Auto auf derselben Logik.
@@ -276,6 +276,22 @@ Tarifliste (gepflegte Datei) ─────────────────
 - Dieselbe Säule kann aus mehreren Quellen kommen. Zusammengeführt wird über die Kennung des Ladepunkts.
 - Der Sammler speichert Ladepunkte, keine Personen. Der Standort geht nur gerundet an OCPDB.
 - EVMap-Bausteine dürfen mit Lizenzhinweis übernommen werden (MIT), etwa für das Zeichnen der Karte im Auto.
+
+### Kartenanbieter: OpenFreeMap (gewählt am 26.12.2026)
+
+Gesucht war ein Anbieter mit OpenStreetMap-Daten, ohne Konto und Schlüssel, mit hellem und dunklem Stil für MapLibre.
+
+| Anbieter | Konto | Bedingungen (gelesen am 26.12.2026) | Ergebnis |
+|---|---|---|---|
+| [OpenFreeMap](https://openfreemap.org) | nein | Apps und gewerbliche Nutzung erlaubt, keine Grenze für Abrufe; fertige helle und dunkle Stile | **gewählt** |
+| [VersaTiles](https://versatiles.org/terms/) | nein | erlaubt, aber privat in der Freizeit betrieben, mit Abrufgrenzen und Änderungen ohne Ankündigung; bittet Apps, sich zu melden | Ausweichlösung |
+| [OpenStreetMap selbst](https://operations.osmfoundation.org/policies/vector/) | nein | kleine, spendenfinanzierte Server, Sperre ohne Vorwarnung möglich | nicht für Apps gedacht, die wachsen sollen |
+
+- **Stile:** „positron" hell, „fiord" dunkel. Im Stil „dark" waren Straßen kaum zu erkennen. Ortsnamen stellt die App auf Deutsch um, die Stile bevorzugen englische.
+- **Grenzen:** keine Zusage zur Verfügbarkeit, der Dienst kann jederzeit enden. Vorausladen für unterwegs nur bis 3.000 Kacheln und 50 MB je Download; die App lädt nichts voraus, MapLibre behält nur Gesehenes im Zwischenspeicher.
+- **[Bedingungen](https://openfreemap.org/tos/):** Sie gelten durch die Nutzung, ohne Anmeldung. Wer den Dienst in eine App einbaut, muss mindestens 18 sein. Vor einer Veröffentlichung selbst lesen.
+- **Was der Anbieter erfährt:** IP-Adresse, Kennung der App (`de.ladesau.app` mit Version) und die geladenen Kacheln, also ungefähr die gezeigte Gegend. Den Standort selbst sendet die App nicht, die Karte öffnet aber rund um ihn. Laut [Datenschutzerklärung](https://openfreemap.org/privacy/) stehen in den Zugriffsprotokollen weder IP-Adresse noch Kachel, Fehlerprotokolle können beides enthalten; gelöscht wird nach 7 Tagen. Ausgeliefert wird über Cloudflare.
+- **Pflichtangabe:** „© OpenStreetMap" und „© OpenMapTiles" stehen fest auf beiden Karten.
 
 ### Auswertung statt eigener Sammler (Empfehlung, noch nicht entschieden)
 
@@ -342,7 +358,7 @@ Eine erste Prognose lässt sich sofort aus dem Archiv bauen. Für EWE Go fehlen 
 | Tarifpreise veralten | Prüfdatum anzeigen, wenige Tarife gut pflegen statt viele schlecht |
 | Angezeigter Preis ist falsch | Hinweis „ohne Gewähr", verbindlich ist die App des Anbieters |
 | Prognose enttäuscht | Version 1 ist auch ohne Prognose nützlich |
-| Karte im Auto ist aufwendiger als gedacht | im Durchstich zuerst Googles fertige Listenkarte (`PlaceListMapTemplate`) nutzen, eigene Karte danach |
+| Kartenanbieter fällt weg oder ändert die Bedingungen | Anbieter steht nur an einer Stelle (`BaseMap`), Liste und Markierungen gehen auch ohne Karte |
 | Ablenkung beim Fahren | eine klare Aussage pro Station, Details erst auf Antippen |
 
 ## 10. Entscheidungen

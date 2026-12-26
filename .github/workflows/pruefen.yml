@@ -26,4 +26,4 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --parallel --continue test :app:assembleDebug :app:lintDebug :ui-phone:lintDebug :ui-car:lintDebug
+      - run: ./gradlew --parallel --continue test :app:assembleDebug :app:lintDebug :ui-phone:lintDebug :ui-car:lintDebug :ui-map:lintDebug
