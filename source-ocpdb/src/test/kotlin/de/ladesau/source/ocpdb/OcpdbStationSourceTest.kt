@@ -157,6 +157,19 @@ class OcpdbStationSourceTest {
         assertFalse(registerFails())
     }
 
+    @Test fun `Kennung verrät den Betreiber, Ersatzkennungen aus dem Register nicht`() = runTest {
+        val source = source { url -> 200 to if (url.queryParameter("lat") == "53.143") recorded else karlsruhe(if (isRegister(url)) "register" else "live") }
+        val live = source.stationsIn(area).stations + source.stationsIn(city).stations
+        fun idsOf(operator: String) = live.filter { it.operator.name == operator }.flatMap { it.chargePoints }.map { it.id.operatorId?.value }.toSet()
+        assertEquals(setOf("DEEWE"), idsOf("EWE Go"))
+        assertEquals(setOf("DEEBW"), idsOf("EnBW"))
+        assertTrue(live.flatMap { it.chargePoints }.all { it.id.operatorId != null })
+
+        val (replaced, genuine) = source.registeredIn(city).flatMap { it.chargePoints }.map { it.id }.partition { it.normalized.startsWith("BNETZA") }
+        assertTrue(replaced.isNotEmpty() && replaced.all { it.operatorId == null })
+        assertTrue(genuine.isNotEmpty() && genuine.all { it.operatorId != null })
+    }
+
     private fun total(count: Int) = recorded.replace(Regex("\"total_count\": \\d+"), "\"total_count\": $count")
 
     private fun changedEnbw(): String {

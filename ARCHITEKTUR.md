@@ -43,9 +43,20 @@ Operator                Station                   ChargePoint             Connec
 | Station in der Nähe | `NearbyStation` | Station mit Entfernung und nur den passenden Ladepunkten |
 | Lage im Umkreis | `NearbyOverview` | alle Stationen in der Nähe und höchstens eine Empfehlung |
 
+### Tarife und Preise
+
+| Begriff | Code | Bedeutung |
+|---|---|---|
+| Tarif | `Tariff` | Preise, zu denen du mit einem Vertrag lädst, dazu Grundgebühr und Prüfdatum |
+| Tarifanbieter | `TariffProvider` | Mit ihm hast du den Vertrag. Er kann selbst Säulen betreiben. |
+| Betreiberkürzel | `OperatorId` | Land und Betreiber aus der EVSE-Kennung, z. B. `DEEWE`. Zeigt, ob die Säule dem Tarifanbieter gehört. |
+| Preis | `ChargingPrice` | Preis je kWh, fest oder als Spanne (`PriceRange`), dazu eine Zeitgebühr (`TimeFee`), falls es eine gibt |
+| Preis am Ladepunkt | `TariffPrice` | Was **ein** Tarif an **einem** Ladepunkt kostet, mit den Vorbehalten „falls Partner" und „evtl. veraltet" |
+| Preisvergleich | `PriceComparison` | Der günstigste Preis aus deinen Tarifen und die, die günstiger sein könnten |
+
 ### Wörter, die leicht verwechselt werden
 
-- **Betreiber und Tarifanbieter:** Dem einen gehört die Säule, mit dem anderen hast du den Vertrag. EnBW ist beides, trotzdem bleiben es zwei Begriffe. Der Tarifanbieter kommt mit dem Tarifprofil als `TariffProvider`.
+- **Betreiber und Tarifanbieter:** Dem einen gehört die Säule, mit dem anderen hast du den Vertrag. EnBW ist beides, trotzdem bleiben es zwei Begriffe: `Operator` und `TariffProvider`.
 - **Unbekannt, unklar und außer Betrieb:** „Unbekannt" heißt, die Quelle meldet nichts. „Unklar" schließt auch unglaubwürdige Meldungen ein. „Außer Betrieb" ist eine echte Meldung. Nichts davon zählt als frei oder belegt.
 - **Belegt und lädt:** Belegt ist der Oberbegriff für lädt, blockiert und reserviert.
 - **Unsere Station und die „Location" von OCPDB:** Manche Quellen melden jeden Ladepunkt als eigene Location. Zusammengefügt wird in `StationAssembler`.
@@ -57,6 +68,7 @@ Operator                Station                   ChargePoint             Connec
                     ┌───────── app ─────────┐          steckt alles zusammen
                     ▼           ▼           ▼
                 ui-phone     ui-car    source-ocpdb    austauschbar
+                    │           │      source-tariffs
                     └─────┬─────┘           │
                           ▼                 │
                     presentation            │          gemeinsamer Zustand, Wortlaut
@@ -69,12 +81,13 @@ Operator                Station                   ChargePoint             Connec
 |---|---|---|---|
 | `domain` | Begriffe (`model`), Regeln (`rules`), Anschlüsse nach außen (`port`) | nichts | nein |
 | `source-ocpdb` | holt OCPDB-Daten und übersetzt sie in unsere Begriffe | `domain` | nein |
+| `source-tariffs` | liest die mitgelieferte Tarifliste (`tariffs.json`); noch nicht in `app` eingesteckt | `domain` | nein |
 | `presentation` | hält die Lage aktuell, enthält alle gemeinsamen Formulierungen | `domain` | nein |
 | `ui-phone` | Handy-Oberfläche mit Compose | `presentation` | ja |
 | `ui-car` | Android-Auto-Oberfläche | `presentation` | ja |
 | `app` | verbindet die Bausteine, liefert den Standort | alle | ja |
 
-**Die Noppen** sind `StationSource` und `PositionSource`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
+**Die Noppen** sind `StationSource`, `PositionSource` und `TariffSource`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
 
 ### Regeln
 
@@ -88,7 +101,7 @@ Operator                Station                   ChargePoint             Connec
 
 | Vorhaben | Ort |
 |---|---|
-| Tarifprofil | Begriffe und Preisregel in `domain`, neuer Anschluss `TariffSource`, neuer Baustein `source-tariffs` |
+| Tarifliste nachladen | in `source-tariffs`; `TariffListReader` liest den Text, egal woher er kommt |
 | Warteprognose | Regel in `domain`, neuer Anschluss für die Statistikdatei, neuer Baustein `source-statistics` |
 | Empfehlung „Warten" | weitere Art von `Recommendation` in `domain` |
 | Weitere Datenquelle | neuer Baustein neben `source-ocpdb` |
@@ -110,6 +123,9 @@ Operator                Station                   ChargePoint             Connec
 - **Reihenfolge im Auto:** Im Stand ändern automatische Updates nur Texte. Neu sortiert wird nach 5 km Fahrt, wenn du an der ersten Station vorbei bist oder sie wegfällt, und um Lücken zu füllen (`PinnedOrder`).
 - **Vorbei** heißt: Die Station ist über 1 km weg und du entfernst dich von ihr (`DrivenTrack`). Sie rückt im Auto ganz ans Ende, auch hinter Stationen mit unbekanntem Status, und wird dort nicht mehr empfohlen.
 - **Schrittgrenze:** Android Auto erlaubt fünf Schritte. Meldet es freie Aktualisierungen (`isAppDrivenRefreshEnabled`), zählt neu sortieren nicht dazu. Sonst füllt sich die Liste nur einmal auf, wenn der erste Abruf samt Register fertig ist, und ändert sich insgesamt höchstens zweimal von allein. So bleibt mindestens eine Sortierung für die Fahrt. Danach bittet sie mit „Aktualisieren ↻" um einen Druck auf die Schaltfläche. Der zählt nie als Schritt.
+- **Eigene oder fremde Säule:** Das entscheidet nur das Betreiberkürzel, nie der Betreibername. Ohne Kürzel, etwa bei Ersatzkennungen aus dem Register, ist der Preis unbekannt.
+- **Günstigster Preis:** Ein sicher geltender Preis geht vor „falls Partner", danach zählt bei Spannen die Obergrenze. Was günstiger sein könnte, steht in `maybeCheaper`. Grundgebühr und Zeitgebühr fließen nicht in den Vergleich ein.
+- **Geld** steht in ganzen Cent und brutto (`Money`). Ein fehlender Preis ist `null`, nie 0.
 - **Sprache:** Code auf Englisch, Kommentare, Tests und Oberfläche auf Deutsch.
 
 ## 4. Bauen und testen
