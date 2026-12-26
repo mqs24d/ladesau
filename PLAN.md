@@ -1,5 +1,7 @@
 # Ladesau: Projektplan für die Lade-App mit Android Auto, Warteprognose und eigenen Tarifen
 
+Aufgaben, Fehler und neue Ideen stehen in den [Issues](https://github.com/mqs24d/ladesau/issues). Dieses Dokument enthält Ziel, Datenlage, Entscheidungen und grobe Phasen, [ARCHITEKTUR.md](ARCHITEKTUR.md) die Begriffe und Bausteine.
+
 Stand: 26.12.2026. „Gemessen" heißt: an diesem Tag selbst gegen die Live-Schnittstelle geprüft.
 
 ## 1. Kurzfassung
@@ -205,11 +207,7 @@ Du wählst einmal deine Tarife, zum Beispiel „EWE Go" und „EnBW M". Die App 
 - Beobachten: Meldung, sobald an der gewählten Station etwas frei wird
 - Favoriten
 - Weitere Tarife
-- **Schweinchen-Symbol** für auffällig lange Ladungen: Jemand belegt einen Schnellladepunkt (ab 50 kW) deutlich länger als erwartbar. Idee von Thomas, passt zum Namen.
-  - Gilt nur für Schnelllader, nie für langsame Punkte. Dort ist langes Parken normal.
-  - Die Grenze ist noch offen. Momentaufnahme vom 26.12.2026 (Böblingen und Oldenburg, 133 laufende Belegungen): 44 dauerten schon über 90 Minuten, 36 über 2 Stunden, 8 über 4 Stunden. Vorschlag zum Start: 2 Stunden, danach anhand von mehr Daten je Leistungsklasse nachstellen.
-  - Über 4 Stunden gilt eine Belegung bisher als „unklar", weil auch eine hängende Meldung dahinterstecken kann. Zu entscheiden: Schweinchen, „unklar" oder beides.
-  - Im Modell ist das eine Einschätzung (`PointAssessment`), keine Meldung. Handy und Auto zeigen dasselbe Symbol, immer mit Text daneben.
+- Schweinchen-Symbol für auffällig lange Ladungen ([Issue 4](https://github.com/mqs24d/ladesau/issues/4))
 
 **Ideen für später**
 - Prognose für den Ankunftszeitpunkt statt für jetzt
@@ -310,16 +308,7 @@ Ein späterer Umzug auf einen Mietserver bleibt einfach: Dienst installieren, Da
 | **4. Version 2** | Prognose, Empfehlung zum Warten, Beobachten, Favoriten | am Rückblick geprüft: „hoch" trifft deutlich öfter zu als „gering" |
 | **5. Veröffentlichen** (optional) | Nutzungsbedingungen klären, Name, Datenschutzerklärung, Play Store | Google-Prüfung bestanden |
 
-**Stand Phase 1 (26.12.2026): erreicht.** Echte Stationen mit Status erscheinen am Handy (Emulator und Pixel 8) und in Android Auto (Simulator DHU am Pixel 8). Im Auto geprüft: Liste, Detailansicht, Übergabe an Google Maps und automatische Aktualisierung. Noch nicht in einem echten Auto und nicht während der Fahrt getestet.
-
-Offen aus Phase 1:
-
-- **Karte im Auto:** Googles fertige Listenkarte zeigt unsere Markierungen und den eigenen Standort im Simulator nicht an. Ursache unbekannt. Die für Phase 3 geplante eigene Karte ersetzt sie.
-- **„Ladesau reagiert nicht":** trat einmal beim allerersten Start auf und ließ sich nicht wiederholen. Rechenarbeit läuft seitdem im Hintergrund; beim nächsten Test darauf achten.
-- **Reihenfolge der Liste** bleibt bis zum eigenen Aktualisieren stehen. Bei langer Fahrt zeigt sie also nicht von selbst die nun nächsten Stationen.
-- **Stationen ohne Live-Daten fehlen**, zum Beispiel die Pfalzwerke am Wilhelmine-Reichard-Weg 11 in Böblingen (von Thomas bemerkt). OCPDB kennt sie nur aus dem Ladesäulenregister, eine Live-Quelle hat dort bundesweit keine Pfalzwerke-Station. Die App lässt das Register bisher ganz weg, weil es viele Säulen doppelt enthält. Stichprobe 10 km um Böblingen: 8 von 13 Schnelllade-Standorten im Register haben im Umkreis von 100 m keine Station mit Live-Quelle.
-  - Lösung: Registerstationen ergänzen, wenn keine Live-Station in der Nähe liegt. Sie zeigen „Status unbekannt", ohne Empfehlung und hinter Stationen mit bekanntem Status.
-  - Prüfen: Lassen sich Live-Daten der Pfalzwerke über die Mobilithek beziehen?
+**Stand (26.12.2026): Phase 1 ist erreicht.** Echte Stationen mit Status erscheinen am Handy und im Auto-Simulator. Was für Version 1 noch fehlt, steht im [Meilenstein „Version 1"](https://github.com/mqs24d/ladesau/milestone/1).
 
 Eine erste Prognose lässt sich sofort aus dem Archiv bauen. Für EWE Go fehlen noch Daten: Ab etwa Mitte Januar 2027 liegen vier zusammenhängende Wochen vor, dann neu prüfen.
 
