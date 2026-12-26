@@ -74,7 +74,7 @@ class MarkerTest {
     /** Ohne Dichte bricht MapLibre mit einem Absturz ab. */
     @Test fun `jedes Bild trägt die Dichte des Displays`() {
         val density = context.resources.displayMetrics.densityDpi
-        val icons = MarkerStatus.entries.map { MarkerIcon.pin(context, marker(it)) } + MarkerIcon.ownPosition(context)
+        val icons = MarkerStatus.entries.map { MarkerIcon.pin(context, marker(it)) } + MarkerIcon.ownPosition(context) + MarkerIcon.searchPlace(context)
         assertTrue(icons.all { it.density == density })
     }
 
@@ -102,5 +102,11 @@ class MarkerTest {
             assertTrue("$visible", 1920 - left - right >= visible.width() / 2 - 2)
             assertTrue("$visible", 720 - top - bottom >= visible.height() / 2 - 2)
         }
+    }
+
+    @Test fun `die Mitte des Ausschnitts ist auch jenseits der Datumsgrenze ein gültiger Ort`() {
+        assertEquals(GeoPoint(53.0, 8.0), MapCamera(53.0, 8.0, 10.0).center)
+        assertEquals(-170.0, MapCamera(0.0, 190.0, 1.0).center.longitude, 1e-9)
+        assertEquals(170.0, MapCamera(0.0, -190.0, 1.0).center.longitude, 1e-9)
     }
 }

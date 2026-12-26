@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -45,6 +46,8 @@ private val POWER_CHOICES = listOf(
 @Composable
 internal fun NearbyList(
     state: NearbyState,
+    isElsewhere: Boolean,
+    onBackToMe: () -> Unit,
     tariffs: MyTariffsState,
     onOpen: (StationId) -> Unit,
     onNeed: (ChargingNeed) -> Unit,
@@ -61,6 +64,7 @@ internal fun NearbyList(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(state, NearbyView.LIST, onView, onNeed, onOperators, onRefresh) }
+            if (isElsewhere) item { ElsewhereNote(onBackToMe) }
             Wording.wayToTariffs(tariffs)?.let { item { TariffsButton(it, onTariffs) } }
             state.problem?.let { problem -> item { ProblemCard(problem, onAskForLocation) } }
 
@@ -74,6 +78,15 @@ internal fun NearbyList(
             if (overview.stations.isEmpty()) item { Text(Wording.nothingFound(overview)) }
             items(overview.stations.filter { it != recommended }, key = { it.station.id.value }) { StationCard(it, tariffs, label = null, onOpen) }
         }
+    }
+}
+
+/** Ohne diesen Hinweis sähe die Liste aus, als ginge es um deine Umgebung. */
+@Composable
+private fun ElsewhereNote(onBackToMe: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(Wording.SEARCHED_ELSEWHERE, Modifier.weight(1f))
+        FilledTonalButton(onClick = onBackToMe) { Text(Wording.AROUND_ME) }
     }
 }
 

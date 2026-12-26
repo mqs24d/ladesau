@@ -31,6 +31,18 @@ object MarkerIcon {
         drawCircle(14f, 14f, 6.5f, fill(BLUE))
     }
 
+    /** Der Suchort: ein Fadenkreuz, damit ihn niemand mit dir oder einer Station verwechselt. */
+    fun searchPlace(context: Context): Bitmap = canvas(context, 32f, 32f) {
+        for ((color, width) in listOf(Color.WHITE to 5f, BLUE to 2.5f)) {
+            val paint = stroke(color, width)
+            drawCircle(16f, 16f, 8f, paint)
+            drawLine(16f, 3f, 16f, 11f, paint)
+            drawLine(16f, 21f, 16f, 29f, paint)
+            drawLine(3f, 16f, 11f, 16f, paint)
+            drawLine(21f, 16f, 29f, 16f, paint)
+        }
+    }
+
     /** @param overhang Platz für das Schwein, links und rechts gleich viel, damit die Spitze in der Mitte bleibt */
     private fun draw(context: Context, marker: StationMarker, size: Float, tip: Float, overhang: Float = 0f): Bitmap =
         canvas(context, size + 2 * overhang, size + tip + overhang) {

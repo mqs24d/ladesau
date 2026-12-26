@@ -46,7 +46,16 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /** Ausschnitt der Karte, zum Merken über Bildschirmwechsel hinweg. */
-data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Double) : Serializable
+data class MapCamera(
+    val latitude: Double,
+    val longitude: Double,
+    val zoom: Double,
+    /** Du hast den Ausschnitt selbst gewählt, nicht die Karte. */
+    val isByHand: Boolean = false,
+) : Serializable {
+    /** Mitte des Ausschnitts. Über die Datumsgrenze geschoben, zählt die Karte über 180 Grad hinaus. */
+    val center: GeoPoint get() = GeoPoint(latitude.coerceIn(-90.0, 90.0), (longitude + 180).mod(360.0) - 180)
+}
 
 /**
  * Die Karte mit Stationen und eigenem Standort, für Handy und Auto. Kennt nur [MapContent] und holt
@@ -76,6 +85,7 @@ class StationMap(
     /** Gesetzt, solange der leere Ersatzgrund zu sehen ist: Stand der Daten, als die Karte nicht lud. */
     private var failedAt: Failure? = null
     private var isClosed = false
+    private var isByHand = false
     private var lifecycle: Lifecycle? = null
     private var reached = Lifecycle.State.INITIALIZED
 
@@ -181,11 +191,13 @@ class StationMap(
     }
 
     fun moveTo(camera: MapCamera) = whenLaidOut {
+        isByHand = camera.isByHand
         it.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(camera.latitude, camera.longitude), camera.zoom))
     }
 
     /** Wählt den Ausschnitt so, dass alle [points] im Bild sind, im Auto nur im sichtbaren Teil [visible]. */
     fun frame(points: List<GeoPoint>, visible: Rect? = null) = whenLaidOut { map ->
+        isByHand = false
         val corners = points.map { LatLng(it.latitude, it.longitude) }.distinct()
         val area = visible?.takeUnless { it.isEmpty } ?: Rect(0, 0, view.width, view.height)
         val padding = Framing.padding(view.width, view.height, area, context.resources.displayMetrics.density)
@@ -238,11 +250,17 @@ class StationMap(
         if (isClosed) return
         mapView.removeCallbacks(giveUpWaiting)
         loaded.addImage(OWN_POSITION, MarkerIcon.ownPosition(context))
+        loaded.addImage(SEARCH_PLACE, MarkerIcon.searchPlace(context))
         loaded.addSource(GeoJsonSource(OWN_POSITION))
+        loaded.addSource(GeoJsonSource(SEARCH_PLACE))
         loaded.addSource(GeoJsonSource(STATIONS))
         loaded.addLayer(
             SymbolLayer(OWN_POSITION, OWN_POSITION)
                 .withProperties(iconImage(OWN_POSITION), iconAllowOverlap(true), iconIgnorePlacement(true)),
+        )
+        loaded.addLayer(
+            SymbolLayer(SEARCH_PLACE, SEARCH_PLACE)
+                .withProperties(iconImage(SEARCH_PLACE), iconAllowOverlap(true), iconIgnorePlacement(true)),
         )
         loaded.addLayer(
             SymbolLayer(STATIONS, STATIONS).withProperties(
@@ -277,11 +295,16 @@ class StationMap(
         }
         style.getSourceAs<GeoJsonSource>(STATIONS)?.setGeoJson(FeatureCollection.fromFeatures(features))
         style.getSourceAs<GeoJsonSource>(OWN_POSITION)?.setGeoJson(content.ownPosition.feature())
+        style.getSourceAs<GeoJsonSource>(SEARCH_PLACE)
+            ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(content.searchPlace?.feature())))
     }
 
     private fun listen(map: MapLibreMap, touch: Touch) {
+        map.addOnCameraMoveStartedListener { reason ->
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) isByHand = true
+        }
         map.addOnCameraIdleListener {
-            map.cameraPosition.target?.let { touch.onCamera(MapCamera(it.latitude, it.longitude, map.cameraPosition.zoom)) }
+            map.cameraPosition.target?.let { touch.onCamera(MapCamera(it.latitude, it.longitude, map.cameraPosition.zoom, isByHand)) }
         }
         map.addOnMapClickListener { at ->
             stationNear(map, map.projection.toScreenLocation(at))?.let(touch::onStation) != null
@@ -317,6 +340,7 @@ class StationMap(
     private companion object {
         const val STATIONS = "ladesau-stations"
         const val OWN_POSITION = "ladesau-own-position"
+        const val SEARCH_PLACE = "ladesau-search-place"
         const val STATION = "station"
         const val ICON = "icon"
         const val ORDER = "order"

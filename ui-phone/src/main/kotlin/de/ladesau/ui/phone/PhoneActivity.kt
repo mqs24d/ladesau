@@ -25,8 +25,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import de.ladesau.domain.model.Station
 import de.ladesau.domain.model.StationId
 import de.ladesau.presentation.MyTariffsProvider
-import de.ladesau.presentation.NearbyStationsProvider
 import de.ladesau.presentation.StationLinks
+import de.ladesau.presentation.StationSearchProvider
 import de.ladesau.ui.map.MapCamera
 import kotlinx.coroutines.launch
 
@@ -34,15 +34,19 @@ class PhoneActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val nearby = (application as NearbyStationsProvider).nearbyStations
+        val search = (application as StationSearchProvider).stationSearch
+        // Frisch geöffnet geht es immer um deine Umgebung, nicht um die Suche von gestern.
+        if (savedInstanceState == null) search.backToMe()
         val myTariffs = (application as MyTariffsProvider).myTariffs
         lifecycleScope.launch { myTariffs.load() }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { nearby.keepFresh() }
+            repeatOnLifecycle(Lifecycle.State.STARTED) { search.keepFresh() }
         }
         setContent {
             LadesauTheme {
-                val state by nearby.state.collectAsStateWithLifecycle()
+                val found by search.state.collectAsStateWithLifecycle(search.current)
+                val state = found.nearby
+                val isElsewhere = found.place != null
                 val tariffs by myTariffs.state.collectAsStateWithLifecycle()
                 var isChoosingTariffs by rememberSaveable { mutableStateOf(false) }
                 val onTariffs = { isChoosingTariffs = true }
@@ -52,7 +56,7 @@ class PhoneActivity : ComponentActivity() {
                 var view by rememberSaveable { mutableStateOf(NearbyView.LIST) }
                 var camera by rememberSaveable { mutableStateOf<MapCamera?>(null) }
                 val scope = rememberCoroutineScope()
-                val refresh: () -> Unit = { scope.launch { nearby.refresh(force = true) } }
+                val refresh: () -> Unit = { scope.launch { search.refresh() } }
                 val askForLocation = rememberLauncherForActivityResult(RequestMultiplePermissions()) { refresh() }
 
                 val open = state.overview?.stations?.find { it.station.id.value == openStationId }
@@ -61,19 +65,22 @@ class PhoneActivity : ComponentActivity() {
                     TariffChoice(tariffs, myTariffs::choose, onBack = { isChoosingTariffs = false })
                 } else if (isChoosingOperators) {
                     BackHandler { isChoosingOperators = false }
-                    OperatorChoice(state, nearby::changeOperatorFilter, onBack = { isChoosingOperators = false })
+                    OperatorChoice(state, search::changeOperatorFilter, onBack = { isChoosingOperators = false })
                 } else if (open != null) {
                     BackHandler { openStationId = null }
-                    StationDetail(open, tariffs, onBack = { openStationId = null }, onNavigate = { navigateTo(open.station) }, onTariffs)
+                    StationDetail(open, tariffs, isElsewhere, onBack = { openStationId = null }, onNavigate = { navigateTo(open.station) }, onTariffs)
                 } else {
+                    BackHandler(enabled = isElsewhere) { search.backToMe() }
                     val onAskForLocation = { askForLocation.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)) }
                     val onOpen = { id: StationId -> openStationId = id.value }
                     when (view) {
                         NearbyView.LIST -> NearbyList(
-                            state, tariffs, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it }, onTariffs, onOperators,
+                            state, isElsewhere, search::backToMe, tariffs, onOpen, search::changeNeed, refresh, onAskForLocation,
+                            { view = it }, onTariffs, onOperators,
                         )
                         NearbyView.MAP -> NearbyMapPage(
-                            state, camera, { camera = it }, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it }, onOperators,
+                            found, camera, { camera = it }, search::searchAt, search::backToMe, onOpen, search::changeNeed, refresh,
+                            onAskForLocation, { view = it }, onOperators,
                         )
                     }
                 }

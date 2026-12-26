@@ -28,6 +28,7 @@ import de.ladesau.presentation.Wording
 internal fun StationDetail(
     nearby: NearbyStation,
     tariffs: MyTariffsState,
+    isElsewhere: Boolean,
     onBack: () -> Unit,
     onNavigate: () -> Unit,
     onTariffs: () -> Unit,
@@ -48,7 +49,7 @@ internal fun StationDetail(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text("${Wording.town(nearby.station)} · ${Wording.distance(nearby.distance)} Luftlinie", color = muted)
+                    Text("${Wording.town(nearby.station)} · ${Wording.distance(nearby.distance)} ${Wording.asTheCrowFlies(isElsewhere)}", color = muted)
                     Text(Wording.availability(nearby.availability), style = MaterialTheme.typography.titleLarge)
                     Button(onClick = onNavigate, modifier = Modifier.fillMaxWidth()) { Text("Navigation starten") }
                 }
