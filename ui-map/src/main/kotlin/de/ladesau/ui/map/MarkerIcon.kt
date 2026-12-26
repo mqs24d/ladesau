@@ -19,9 +19,9 @@ import androidx.core.graphics.withRotation
 object MarkerIcon {
     /** Für die Karte: mit Spitze, die unten in der Bildmitte auf den Ort zeigt. */
     fun pin(context: Context, marker: StationMarker): Bitmap =
-        draw(context, marker, size = if (marker.isRecommended) 42f else 32f, tip = 7f)
+        draw(context, marker, size = if (marker.isRecommended) 42f else 32f, tip = 7f, overhang = if (marker.hasOverstay) 9f else 0f)
 
-    /** Für eine Listenzeile, damit sie zur Markierung auf der Karte passt. */
+    /** Für eine Listenzeile, damit sie zur Markierung auf der Karte passt. Ohne Schwein, das steht samt Dauer im Text daneben. */
     fun badge(context: Context, marker: StationMarker): Bitmap = draw(context, marker, size = 88f, tip = 0f)
 
     /** Der eigene Standort: blauer Punkt mit weißem Rand und Hof. */
@@ -31,8 +31,10 @@ object MarkerIcon {
         drawCircle(14f, 14f, 6.5f, fill(BLUE))
     }
 
-    private fun draw(context: Context, marker: StationMarker, size: Float, tip: Float): Bitmap =
-        canvas(context, size, size + tip) {
+    /** @param overhang Platz für das Schwein, links und rechts gleich viel, damit die Spitze in der Mitte bleibt */
+    private fun draw(context: Context, marker: StationMarker, size: Float, tip: Float, overhang: Float = 0f): Bitmap =
+        canvas(context, size + 2 * overhang, size + tip + overhang) {
+            translate(overhang, overhang)
             val look = Look.of(marker.status)
             val center = size / 2
             val edge = if (marker.isRecommended) BLUE else look.edge
@@ -67,6 +69,7 @@ object MarkerIcon {
                 marker.status == MarkerStatus.FREE -> check(center, size, look.ink)
                 else -> label(look.sign, center, size * 0.55f, look.ink)
             }
+            if (overhang > 0) pig(size - 1f, 1f)
         }
 
     private class Look(@ColorInt val body: Int, @ColorInt val edge: Int, @ColorInt val ink: Int, val sign: String) {
@@ -103,6 +106,16 @@ object MarkerIcon {
             lineTo(center + size * 0.19f, center - size * 0.13f)
         }
         drawPath(path, stroke(color, size * 0.1f))
+    }
+
+    /** Sitzt auf der Ecke, damit Nummer und Form darunter lesbar bleiben. */
+    private fun Canvas.pig(x: Float, y: Float) {
+        drawCircle(x, y, 9.5f, fill(Color.WHITE))
+        val paint = fill(Color.BLACK).apply {
+            textSize = 13.5f
+            textAlign = Paint.Align.CENTER
+        }
+        drawText("🐷", x, y - (paint.ascent() + paint.descent()) / 2, paint)
     }
 
     private fun Canvas.label(text: String, center: Float, size: Float, @ColorInt color: Int) {

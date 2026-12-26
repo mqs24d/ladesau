@@ -62,6 +62,13 @@ class CarScreensTest(private val carApi: Int) {
         },
     )
 
+    /** Dieselbe Station, deren Punkte nacheinander seit so vielen Minuten im selben Zustand sind. */
+    private fun Station.since(vararg minutes: Long) = copy(
+        chargePoints = chargePoints.mapIndexed { i, it ->
+            it.copy(status = it.status.copy(since = Instant.now().minusSeconds(minutes[i] * 60 + 30)))
+        },
+    )
+
     private val nearby = NearbyStations(
         object : StationSource {
             override suspend fun stationsIn(area: SearchArea): StationSnapshot {
@@ -155,6 +162,43 @@ class CarScreensTest(private val carApi: Int) {
         fun titlesOf(id: String) = (StationScreen(carContext, nearby, StationId(id)).onGetTemplate() as PaneTemplate).pane.rows.map { it.title.toString() }
         assertEquals(listOf("Punkt 1"), titlesOf("klein"))
         assertEquals(listOf("Belegung", "Belegt seit", "Leistung"), titlesOf("groß"))
+    }
+
+    @Test fun `Ladesau steht im Text und auf der Karte, Titel und Reihenfolge bleiben`() {
+        val charging = PointState.Occupied(OccupiedReason.CHARGING)
+        fun stationsSince(minutes: Long) = listOf(
+            station("voll", 0.01, charging).since(minutes),
+            station("teils", 0.02, charging, PointState.Free).since(minutes, minutes),
+            station("weiter", 0.03, charging).since(5),
+        )
+        stations = stationsSince(59)
+        refresh()
+        val screen = screen()
+        val before = titles(screen)
+        assertFalse(rows(screen).any { "🐷" in it.texts.toString() })
+
+        stations = stationsSince(60)
+        refresh()
+        assertEquals(before, titles(screen))
+        val withPig = rows(screen).filter { "🐷" in it.texts.toString() }
+        assertEquals("nur wo nichts frei ist", listOf("EWE Go · voll"), withPig.map { it.title.toString() })
+        assertEquals("steht vorn und mit Dauer, sonst wird sie während der Fahrt gekürzt", "🐷 1 Std. 0 min", texts(withPig.single())[0])
+        assertTrue(texts(withPig.single())[1].endsWith("150 kW · 0 von 1 frei"))
+        if (hasOwnMap) assertEquals(listOf("voll"), onMap!!.markers.filter { it.hasOverstay }.map { it.station.value })
+    }
+
+    @Test fun `Ladesau steht im Detail an jedem Ladepunkt, ohne die Zeilentitel zu ändern`() {
+        val charging = PointState.Occupied(OccupiedReason.CHARGING)
+        stations = listOf(
+            station("klein", 0.01, charging, PointState.Free).since(110, 5),
+            station("groß", 0.02, *Array(8) { charging }).since(110, 70, 34, 6, 6, 6, 6, 6),
+        )
+        refresh()
+        fun rowsOf(id: String) = (StationScreen(carContext, nearby, StationId(id)).onGetTemplate() as PaneTemplate).pane.rows
+        assertEquals(listOf("Punkt 1", "Punkt 2"), rowsOf("klein").map { it.title.toString() })
+        assertTrue(texts(rowsOf("klein")[0])[0].startsWith("🐷 Ladesau seit 1 Std. 50 min"))
+        assertEquals(listOf("Belegung", "Belegt seit", "Leistung"), rowsOf("groß").map { it.title.toString() })
+        assertTrue(texts(rowsOf("groß")[1])[0].startsWith("🐷 Ladesau seit 1 Std. 50 min, 1 Std. 10 min · 34 min"))
     }
 
     @Test fun `Liste füllt sich auf, wenn der größere Umkreis dazukommt`() {

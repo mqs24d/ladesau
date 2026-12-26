@@ -9,6 +9,7 @@ import de.ladesau.domain.model.Station
 import de.ladesau.domain.rules.AssessedPoint
 import de.ladesau.domain.rules.Availability
 import de.ladesau.domain.rules.NearbyOverview
+import de.ladesau.domain.rules.NearbyStation
 import de.ladesau.domain.rules.PointAssessment
 import java.time.Duration
 import java.time.Instant
@@ -50,7 +51,8 @@ public object Wording {
     public fun point(assessed: AssessedPoint): String = when (val it = assessed.assessment) {
         PointAssessment.Free -> "frei"
         PointAssessment.OutOfService -> "außer Betrieb"
-        is PointAssessment.Occupied -> {
+        is PointAssessment.Occupied.Overstay -> overstay(it.elapsed)
+        is PointAssessment.Occupied.Normal -> {
             val what = when (it.reason) {
                 OccupiedReason.CHARGING -> "lädt"
                 OccupiedReason.BLOCKED -> "blockiert"
@@ -66,16 +68,34 @@ public object Wording {
     public fun pointEquipment(assessed: AssessedPoint): String =
         assessed.point.connectors.sortedByDescending { it.maxPower }.map { "${plug(it.plug)} ${power(it.maxPower)}" }.distinct().joinToString(", ")
 
-    /** `null`, wenn kein Punkt mit bekanntem Beginn belegt ist. */
-    public fun longestOccupied(points: List<AssessedPoint>): String? =
-        elapsed(points).firstOrNull()?.let { "längste Belegung ${duration(it)}" }
+    /** Die Dauer steht immer dabei, das Symbol nie allein. */
+    public fun overstay(vararg elapsed: Duration): String = "🐷 Ladesau seit ${elapsed.joinToString(", ", transform = ::duration)}"
 
-    /** Alle bekannten Belegungsdauern, längste zuerst: „34 min, 28 min, 6 min". */
-    public fun occupiedDurations(points: List<AssessedPoint>): String? =
-        elapsed(points).takeIf { it.isNotEmpty() }?.joinToString(", ", transform = ::duration)
+    /** Nur für die Liste im Auto, wo [overstay] nicht in eine Zeile passt: lieber ohne das Wort als ohne die Dauer. */
+    public fun overstayShort(elapsed: Duration): String = "🐷 ${duration(elapsed)}"
 
-    private fun elapsed(points: List<AssessedPoint>): List<Duration> =
-        points.mapNotNull { (it.assessment as? PointAssessment.Occupied)?.elapsed }.sortedDescending()
+    /**
+     * Was eine volle Station in der Liste erklärt: die Ladesau, sonst die längste Belegung.
+     * `null`, wenn etwas frei ist oder kein Punkt mit bekanntem Beginn belegt ist.
+     */
+    public fun longestOccupied(station: NearbyStation): String? = when {
+        station.availability.free > 0 -> null
+        else -> station.longestOverstay?.let { overstay(it) }
+            ?: elapsed<PointAssessment.Occupied>(station.points).firstOrNull()?.let { "längste Belegung ${duration(it)}" }
+    }
+
+    /** Alle bekannten Belegungsdauern, Ladesäue zuerst, sonst längste zuerst: „🐷 Ladesau seit 1 Std. 50 min · 34 min, 6 min". */
+    public fun occupiedDurations(points: List<AssessedPoint>): String? {
+        val overstays = elapsed<PointAssessment.Occupied.Overstay>(points)
+        val others = elapsed<PointAssessment.Occupied.Normal>(points)
+        return listOfNotNull(
+            if (overstays.isEmpty()) null else overstay(*overstays.toTypedArray()),
+            if (others.isEmpty()) null else others.joinToString(", ", transform = ::duration),
+        ).joinToString(" · ").ifEmpty { null }
+    }
+
+    private inline fun <reified T : PointAssessment.Occupied> elapsed(points: List<AssessedPoint>): List<Duration> =
+        points.mapNotNull { (it.assessment as? T)?.elapsed }.sortedDescending()
 
     public fun duration(duration: Duration): String {
         val minutes = duration.toMinutes()

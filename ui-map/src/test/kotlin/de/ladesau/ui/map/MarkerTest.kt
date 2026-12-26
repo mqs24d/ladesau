@@ -9,6 +9,7 @@ import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.StationId
 import de.ladesau.domain.rules.Availability
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +45,30 @@ class MarkerTest {
                 if (a < b) assertTrue("$a und $b, Nummer $number", differingShare(first, second) > 0.08)
             }
         }
+    }
+
+    @Test fun `das Schwein ändert Bild und Bildnamen, aber weder Ort der Spitze noch Nummer`() {
+        val plain = marker(MarkerStatus.OCCUPIED, 3)
+        val pig = plain.copy(hasOverstay = true)
+        assertNotEquals("sonst bliebe das alte Bild im Zwischenspeicher", plain.iconName, pig.iconName)
+
+        val before = MarkerIcon.pin(context, plain)
+        val after = MarkerIcon.pin(context, pig)
+        val shift = (after.width - before.width) / 2
+        val down = after.height - before.height
+        // Links unten, wo Nummer, Form und Spitze stehen, ist das Bild nur verschoben.
+        for (x in 0 until before.width * 6 / 10) for (y in before.height * 4 / 10 until before.height) {
+            assertEquals("$x/$y", before.getPixel(x, y), after.getPixel(x + shift, y + down))
+        }
+        // Rechts oben steht jetzt etwas, das über die Form hinausragt.
+        assertNotEquals(0, Color.alpha(after.getPixel(after.width - 1 - shift / 2, down)))
+    }
+
+    @Test fun `ein Bildname gehört zu genau einem Aussehen`() {
+        val markers = MarkerStatus.entries.flatMap { status -> listOf(null, 1, 2).flatMap { number -> listOf(true, false).flatMap { recommended ->
+            listOf(true, false).map { marker(status, number).copy(isRecommended = recommended, hasOverstay = it) }
+        } } }
+        assertEquals(markers.size, markers.map { it.iconName }.toSet().size)
     }
 
     /** Ohne Dichte bricht MapLibre mit einem Absturz ab. */

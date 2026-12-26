@@ -143,11 +143,12 @@ internal class NearbyScreen(
     /** Der Titel hängt nur von der Station ab, denn neue Titel können als Schritt zählen. */
     private fun row(line: Line): Row {
         val station = line.station
-        // Eine Zeile fasst neben der Karte nur rund 17 Zeichen.
+        val overstay = station.longestOverstay.takeIf { line.isCurrent }
+        // Eine Zeile fasst neben der Karte nur rund 17 Zeichen. Während der Fahrt wird jeder Text nach einer Zeile gekürzt.
         val row = Row.Builder()
             .setTitle(Wording.title(station.station))
-            .addText(line.status)
-            .addText(details(station, line.isCurrent))
+            .addText(overstay?.let(Wording::overstayShort) ?: line.status)
+            .addText(details(line, hasOverstay = overstay != null))
             .setBrowsable(true)
             .setOnClickListener { screenManager.push(StationScreen(carContext, nearby, station.station.id)) }
         if (carContext.allowsOwnMap()) {
@@ -170,12 +171,17 @@ internal class NearbyScreen(
         return Metadata.Builder().setPlace(place).build()
     }
 
-    private fun details(station: NearbyStation, isCurrent: Boolean): CharSequence = withDistance(
-        station,
+    private fun details(line: Line, hasOverstay: Boolean): CharSequence = withDistance(
+        line.station,
         listOfNotNull(
-            Wording.power(station.maxPower),
-            // Nur wenn nichts frei ist, hilft die Belegungsdauer weiter. Sonst kostet sie nur Platz.
-            Wording.longestOccupied(station.points).takeIf { isCurrent && station.availability.free == 0 },
+            Wording.power(line.station.maxPower),
+            when {
+                // Oben steht schon die Ladesau, dafür rückt der Status hierher.
+                hasOverstay -> line.status
+                // Nur wenn nichts frei ist, hilft die Belegungsdauer weiter. Sonst kostet sie nur Platz.
+                line.isCurrent -> Wording.longestOccupied(line.station)
+                else -> null
+            },
         ).joinToString(" · "),
     )
 

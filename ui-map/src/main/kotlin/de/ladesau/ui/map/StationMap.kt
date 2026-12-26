@@ -267,7 +267,7 @@ class StationMap(
         val style = style ?: return
         val content = content ?: return
         val features = content.markers.mapIndexed { index, marker ->
-            val icon = "${marker.status}-${marker.number ?: ""}-${marker.isRecommended}"
+            val icon = marker.iconName
             if (style.getImage(icon) == null) style.addImage(icon, MarkerIcon.pin(context, marker))
             marker.position.feature().apply {
                 addStringProperty(STATION, marker.station.value)

@@ -11,7 +11,7 @@ Jeder Begriff hat genau eine Bedeutung und genau einen Namen im Code.
 | Ebene | Frage | Beispiel | Im Code |
 |---|---|---|---|
 | **Meldung** | Was sagt die Quelle? | „CHARGING seit 11:38 Uhr" | `StatusReport` |
-| **Einschätzung** | Was halten wir davon, jetzt? | „lädt seit 34 min" oder „unklar, weil seit 9 Stunden" | `PointAssessment`, `Availability` |
+| **Einschätzung** | Was halten wir davon, jetzt? | „lädt seit 34 min" oder „Ladesau seit 1 Std. 50 min" | `PointAssessment`, `Availability` |
 | **Empfehlung** | Was solltest du tun? | „Hinfahren" | `Recommendation` |
 
 Eine Meldung ändert sich nur durch neue Daten, eine Einschätzung auch durch Zeitablauf. Deshalb wird die Dauer nie gespeichert, sondern immer berechnet.
@@ -42,6 +42,7 @@ Operator                Station                   ChargePoint             Connec
 | passend | `ChargingNeed.isMetBy` | Leistung **und** Stecker stimmen am selben Anschluss |
 | Station in der Nähe | `NearbyStation` | Station mit Entfernung und nur den passenden Ladepunkten |
 | Lage im Umkreis | `NearbyOverview` | alle Stationen in der Nähe und höchstens eine Empfehlung |
+| Ladesau 🐷 | `PointAssessment.Occupied.Overstay` | Belegung an einem Schnelllader, die deutlich länger dauert, als das Laden dort brauchen sollte. Gemeint ist die Belegung, nicht die Person. „Overstay" ist das übliche englische Wort für zu langes Stehen an der Säule. |
 
 ### Tarife und Preise
 
@@ -59,6 +60,7 @@ Operator                Station                   ChargePoint             Connec
 - **Betreiber und Tarifanbieter:** Dem einen gehört die Säule, mit dem anderen hast du den Vertrag. EnBW ist beides, trotzdem bleiben es zwei Begriffe: `Operator` und `TariffProvider`.
 - **Unbekannt, unklar und außer Betrieb:** „Unbekannt" heißt, die Quelle meldet nichts, oder ihr letzter Stand ist zu alt. „Unklar" schließt auch unglaubwürdige Meldungen ein. „Außer Betrieb" ist eine echte Meldung. Nichts davon zählt als frei oder belegt.
 - **Belegt und lädt:** Belegt ist der Oberbegriff für lädt, blockiert und reserviert.
+- **Ladesau und blockiert:** „Blockiert" (`OccupiedReason.BLOCKED`) meldet die Quelle: belegt, ohne dass Strom fließt. „Ladesau" schließen wir aus Dauer und Leistung. Ob das Auto noch lädt, wissen wir dabei nicht.
 - **Unsere Station und die „Location" von OCPDB:** Manche Quellen melden jeden Ladepunkt als eigene Location. Zusammengefügt wird in `StationAssembler`.
 - **OCPDB und die Quellen dahinter:** OCPDB sammelt die Meldungen vieler Quellen, etwa `datex2_enbw`. Eine davon kann stehenbleiben, während OCPDB selbst einwandfrei antwortet.
 - **Live-Station und Registerstation:** Die eine kommt aus einer Quelle, die Status melden kann, die andere nur aus dem Register. Auch eine Live-Station kann gerade „Status unbekannt" zeigen.
@@ -127,7 +129,9 @@ Operator                Station                   ChargePoint             Connec
 - **Wie lange eine Quelle schweigen darf:** ab 1.000 Einträgen 15 Minuten, bei halb so vielen doppelt so lange, höchstens 24 Stunden. OCPDB nennt nämlich meist die Veröffentlichung der letzten Lieferung, und viele Quellen liefern nur bei Änderungen. Ein großes Netz schweigt nie lange, eines mit drei Standorten schon. Die Werte sind aus einer Stichprobe abgeleitet und gesetzt, Begründung in [PLAN.md](PLAN.md), Abschnitt 2.
 - **Quellenstand abfragen:** höchstens alle fünf Minuten, neben den Stationen her. Die Liste wartet darauf höchstens eine Sekunde länger. Verglichen wird mit der Uhr des Handys.
 - **Quellenstand nicht abrufbar:** Die letzte Antwort gilt 15 Minuten weiter. Danach zählt nur, was die geladenen Daten belegen: Hat sich im Umkreis an einem Ladepunkt der Quelle gerade etwas geändert, gilt sie als aktuell, sonst ist ihr Status unbekannt. So bleiben aktive Quellen nutzbar, und kein alter Stand gilt auf Dauer als frisch.
-- **Unplausible Belegung:** An Schnellladern gilt eine Belegung über vier Stunden als unklar. Der Wert ist gesetzt, nicht gemessen.
+- **Ab wann es eine Ladesau ist:** Ladepunkte ab 150 kW nach 60 Minuten, von 50 bis 149 kW nach 90 Minuten, darunter oder bei unbekannter Leistung nie. Ohne gemeldeten Beginn, bei reservierten Punkten und bei stehengebliebenen Quellen gibt es keine. Ist unser eigener Stand älter als fünf Minuten, auch nicht: Sonst würde im Funkloch allein durch Warten eine daraus. Die Werte sind gesetzt, nicht gemessen.
+- **Unplausible Belegung:** Eine Ladesau zählt als belegt. Dauert eine Belegung am Schnelllader über 24 Stunden, ist sie unklar, denn dann hängt fast sicher die Meldung.
+- **Wo die Ladesau steht:** Am Ladepunkt immer. In Liste und Karte nur, wenn an der Station nichts Passendes frei ist (`NearbyStation.longestOverstay`). Im Text steht das Schwein nie ohne Dauer. Die Liste im Auto kürzt auf „🐷 1 Std. 50 min" und stellt es in die erste Textzeile: Während der Fahrt kürzt Android Auto jeden Text nach einer Zeile, und „🐷 Ladesau seit 1 Std. 50 min" verlöre genau die Dauer. Auf der Karte sitzt es an der Ecke der Markierung, die Dauer steht in Liste und Details. Googles Listenkarte vor Car-API 7 kann es nicht zeigen, dort steht es nur im Text.
 - **Reihenfolge im Auto:** Im Stand ändern automatische Updates nur Texte. Neu sortiert wird nach 5 km Fahrt, wenn du an der ersten Station vorbei bist oder sie wegfällt, und um Lücken zu füllen (`PinnedOrder`).
 - **Vorbei** heißt: Die Station ist über 1 km weg und du entfernst dich von ihr (`DrivenTrack`). Sie rückt im Auto ganz ans Ende, auch hinter Stationen mit unbekanntem Status, und wird dort nicht mehr empfohlen.
 - **Schrittgrenze:** Android Auto erlaubt fünf Schritte. Meldet es freie Aktualisierungen (`isAppDrivenRefreshEnabled`), zählt neu sortieren nicht dazu. Sonst füllt sich die Liste nur einmal auf, wenn der erste Abruf samt Register fertig ist, und ändert sich insgesamt höchstens zweimal von allein. So bleibt mindestens eine Sortierung für die Fahrt. Danach bittet sie mit „Aktualisieren ↻" um einen Druck auf die Schaltfläche. Der kostet nie einen Schritt: Neben der eigenen Karte führt er ohne freie Aktualisierung kurz über `RefreshScreen`, denn nach einem „Zurück" darf die Liste beliebig anders aussehen.

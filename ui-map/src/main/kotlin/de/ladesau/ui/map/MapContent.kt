@@ -31,7 +31,12 @@ data class StationMarker(
     /** Nummer der Zeile in der Liste. Ohne Nummer steht in der Markierung ein Zeichen für den Status. */
     val number: Int? = null,
     val isRecommended: Boolean = false,
-)
+    /** Nichts frei und mindestens eine Ladesau. Die Dauer dazu steht in Liste und Details. */
+    val hasOverstay: Boolean = false,
+) {
+    /** Gleicher Name heißt gleiches Bild: Alles, was das Aussehen ändert, muss hier vorkommen. */
+    internal val iconName: String get() = "$status-${number ?: ""}-$isRecommended-$hasOverstay"
+}
 
 /** Was eine Markierung über die Station sagt. Jeder Status hat eine eigene Form, nicht nur eine Farbe. */
 enum class MarkerStatus {
@@ -61,4 +66,5 @@ fun NearbyStation.marker(
     status = if (isCurrent) MarkerStatus.of(availability) else MarkerStatus.UNKNOWN,
     number = number,
     isRecommended = isRecommended,
+    hasOverstay = isCurrent && longestOverstay != null,
 )
