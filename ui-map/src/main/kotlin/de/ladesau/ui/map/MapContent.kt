@@ -1,0 +1,57 @@
+package de.ladesau.ui.map
+
+import de.ladesau.domain.model.GeoPoint
+import de.ladesau.domain.model.StationId
+import de.ladesau.domain.rules.Availability
+import de.ladesau.domain.rules.NearbyStation
+import java.time.Instant
+
+/** Alles, was eine Karte zeigt. Handy und Auto bauen es aus derselben Lage, die auch ihre Liste zeigt. */
+data class MapContent(
+    /** Wichtigste zuerst: Überdecken sich zwei Markierungen, liegt die frühere oben. */
+    val markers: List<StationMarker>,
+    val ownPosition: GeoPoint,
+    /** Diese Orte sollen im Bild sein, wenn die Karte ihren Ausschnitt selbst wählt. */
+    val focus: List<GeoPoint>,
+    /** Stand der Daten. Ein neuer Stand heißt auch: Das Netz ist wieder da. */
+    val takenAt: Instant,
+)
+
+data class StationMarker(
+    val station: StationId,
+    val position: GeoPoint,
+    val status: MarkerStatus,
+    /** Nummer der Zeile in der Liste. Ohne Nummer steht in der Markierung ein Zeichen für den Status. */
+    val number: Int? = null,
+    val isRecommended: Boolean = false,
+)
+
+/** Was eine Markierung über die Station sagt. Jeder Status hat eine eigene Form, nicht nur eine Farbe. */
+enum class MarkerStatus {
+    FREE,
+    OCCUPIED,
+    OUT_OF_SERVICE,
+    UNKNOWN;
+
+    companion object {
+        fun of(availability: Availability): MarkerStatus = when {
+            availability.free > 0 -> FREE
+            availability.occupied > 0 -> OCCUPIED
+            availability.unclear > 0 -> UNKNOWN
+            else -> OUT_OF_SERVICE
+        }
+    }
+}
+
+fun NearbyStation.marker(
+    number: Int? = null,
+    isRecommended: Boolean = false,
+    /** Eine veraltete Belegung zeigen wir nicht als frei oder belegt. */
+    isCurrent: Boolean = true,
+): StationMarker = StationMarker(
+    station = station.id,
+    position = station.position,
+    status = if (isCurrent) MarkerStatus.of(availability) else MarkerStatus.UNKNOWN,
+    number = number,
+    isRecommended = isRecommended,
+)

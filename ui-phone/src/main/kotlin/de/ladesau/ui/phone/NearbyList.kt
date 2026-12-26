@@ -16,6 +16,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +47,7 @@ internal fun NearbyList(
     onNeed: (ChargingNeed) -> Unit,
     onRefresh: () -> Unit,
     onAskForLocation: () -> Unit,
+    onView: (NearbyView) -> Unit,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         LazyColumn(
@@ -51,7 +55,7 @@ internal fun NearbyList(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header(state, onNeed, onRefresh) }
+            item { Header(state, NearbyView.LIST, onView, onNeed, onRefresh) }
             state.problem?.let { problem -> item { ProblemCard(problem, onAskForLocation) } }
 
             val overview = state.overview
@@ -67,8 +71,11 @@ internal fun NearbyList(
     }
 }
 
+/** Zwei Ansichten derselben Auswahl. */
+internal enum class NearbyView(val label: String) { LIST("Liste"), MAP("Karte") }
+
 @Composable
-private fun Header(state: NearbyState, onNeed: (ChargingNeed) -> Unit, onRefresh: () -> Unit) {
+internal fun Header(state: NearbyState, view: NearbyView, onView: (NearbyView) -> Unit, onNeed: (ChargingNeed) -> Unit, onRefresh: () -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -90,11 +97,20 @@ private fun Header(state: NearbyState, onNeed: (ChargingNeed) -> Unit, onRefresh
                 )
             }
         }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            NearbyView.entries.forEachIndexed { index, choice ->
+                SegmentedButton(
+                    selected = choice == view,
+                    onClick = { if (choice != view) onView(choice) },
+                    shape = SegmentedButtonDefaults.itemShape(index, NearbyView.entries.size),
+                ) { Text(choice.label) }
+            }
+        }
     }
 }
 
 @Composable
-private fun ProblemCard(problem: Problem, onAskForLocation: () -> Unit) {
+internal fun ProblemCard(problem: Problem, onAskForLocation: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(Wording.problem(problem))

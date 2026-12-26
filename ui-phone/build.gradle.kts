@@ -18,8 +18,10 @@ android {
 
 dependencies {
     implementation(project(":presentation"))
+    implementation(project(":ui-map"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    testImplementation(libs.junit)
 }

@@ -17,7 +17,9 @@ android {
 
 dependencies {
     implementation(project(":presentation"))
+    implementation(project(":ui-map"))
     implementation(libs.car.app)
+    implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.runtime)
     runtimeOnly(libs.car.app.projected)
     testImplementation(libs.junit)

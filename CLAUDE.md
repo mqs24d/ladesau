@@ -22,7 +22,7 @@ Committen und pushen nur, wenn der Nutzer es für diese Aufgabe beauftragt hat. 
 ## Prüfen
 
 ```bash
-./gradlew --parallel --continue test :app:assembleDebug :app:lintDebug :ui-phone:lintDebug :ui-car:lintDebug
+./gradlew --parallel --continue test :app:assembleDebug :app:lintDebug :ui-phone:lintDebug :ui-car:lintDebug :ui-map:lintDebug
 ```
 
 Dasselbe läuft bei jedem Pull Request auf GitHub.

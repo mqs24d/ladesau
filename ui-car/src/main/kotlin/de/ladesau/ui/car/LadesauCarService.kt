@@ -2,6 +2,8 @@ package de.ladesau.ui.car
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
+import androidx.car.app.AppManager
 import androidx.car.app.CarAppService
 import androidx.car.app.Screen
 import androidx.car.app.Session
@@ -29,10 +31,22 @@ class LadesauCarService : CarAppService() {
 }
 
 internal class CarSession(private val nearby: NearbyStations) : Session() {
+    /** Nur wo Android Auto eine eigene Karte neben der Liste erlaubt. */
+    private var map: CarMap? = null
+
     override fun onCreateScreen(intent: Intent): Screen {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { nearby.keepFresh() }
         }
-        return NearbyScreen(carContext, nearby)
+        if (carContext.allowsOwnMap()) {
+            map = CarMap(carContext, lifecycle).also {
+                carContext.getCarService(AppManager::class.java).setSurfaceCallback(it)
+            }
+        }
+        return NearbyScreen(carContext, nearby, showOnMap = { map?.show(it) })
+    }
+
+    override fun onCarConfigurationChanged(newConfiguration: Configuration) {
+        map?.updateDarkMode()
     }
 }

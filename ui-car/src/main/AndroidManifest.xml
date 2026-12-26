@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
+    <!-- Eigene Karte auf der Zeichenfläche des Autos, ab Car-API 7 -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <application>
         <meta-data
