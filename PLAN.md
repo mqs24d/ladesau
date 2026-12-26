@@ -101,7 +101,28 @@ Manche Betreiber, etwa die Pfalzwerke, kennt OCPDB nur aus dem Register. Die App
 
 Grenze: Bei langsamen Säulen in Innenstädten kann die 50-m-Regel vereinzelt eine echte Nachbarstation verdecken.
 
-**Live-Daten der Pfalzwerke (26.12.2026):** Auf der Mobilithek gibt es sie wahrscheinlich. Das öffentliche Angebot [AFIR-recharging-dyn-eRound](https://mobilithek.info/offers/961629419076456448) (Anbieter: Hamburger Energienetze GmbH) nennt die Pfalzwerke AG als Dateneigner. Für den Abruf wäre ein Mobilithek-Zugang nötig; ob die Daten vollständig und aktuell sind, ist nicht geprüft. OCPDB führt eRound bisher nicht als Quelle. Nähme MobiData BW eRound auf, bekämen die Stationen ohne Änderung an der App einen Live-Status.
+### Live-Daten der Pfalzwerke (26.12.2026)
+
+**Ergebnis:** Die Daten gibt es offen, sie stecken in der Quelle eRound. OCPDB bindet eRound noch nicht ein, laut MobiData BW ist das für [Anfang 2027 geplant](https://github.com/mobidata-bw/ocpdb/issues/1). **Empfehlung: darauf warten und nichts Eigenes anbinden.** Danach bekommen die Stationen voraussichtlich ohne Änderung an der App einen Live-Status.
+
+- **Ursache:** Die Pfalzwerke kündigten für Anfang 2025 den [Wechsel zu eRound](https://www.electrive.net/2024/12/10/pfalzwerke-migrieren-auf-it-backend-eround/) an, einem System der Hamburger Energienetze. In OCPDB stehen sie bisher nur über das Ladesäulenregister. Auch unter ihrer Kennung `DE*PWA` fand sich in fünf Gebieten der Pfalz keine Live-Station.
+- **Angebot:** Auf der Mobilithek gibt es [Status](https://mobilithek.info/offers/961629419076456448) und [Stammdaten](https://mobilithek.info/offers/961625658278940672) von eRound, Lizenz CC0. Die OCPDB-Software enthält das Einlesen schon (`datex2_eround`), MobiData BW hat es nur noch nicht eingeschaltet.
+- **Stichprobe:** Die Stammdaten enthalten 18.550 Ladepunkte, davon 2.475 der Pfalzwerke an 520 Standorten. In rund einer Minute kamen 56 Statusmeldungen, 6 davon von den Pfalzwerken, die jüngste wenige Sekunden alt. Wie vollständig und verlässlich der Status über den Tag ist, zeigt das nicht.
+
+| Weg | Zugang und Kosten | Abdeckung | Bewertung |
+|---|---|---|---|
+| eRound über OCPDB | keiner, kostenlos | alle 18.550 Ladepunkte | **empfohlen**, geplant für Anfang 2027 |
+| eRound direkt von der Mobilithek | Einzelabruf ohne Anmeldung erlaubt; laufend nur mit Abo und Maschinenzertifikat, Kosten und Zugang für Privatpersonen ungeklärt | gleich | braucht einen eigenen Server: Der Abruf liefert nur die letzten Änderungen, die Stammdaten sind 118 MB groß. Rückfallweg |
+| Roaming-Plattformen, etwa Hubject | in der Regel nur mit Vertrag | nicht geprüft | für ein privates Projekt unpassend |
+
+**Woher EWE Go den Status hat,** ist nicht belegt; Roaming ist wahrscheinlich. Für uns ist es unerheblich, weil dieselben Daten offen vorliegen.
+
+**Weitere Betreiber ohne Live-Daten in OCPDB** (Registereinträge, gesucht nur unter dem genauen Betreibernamen): Aldi Süd 808, E.ON Drive 585, Comfortcharge 221. Comfortcharge kommt mit eRound. E.ON Drive liefert über Ampeco, dessen Stammdaten verstoßen laut [OCPDB](https://github.com/binary-butterfly/ocpdb#data-sources) gegen das Schema. Für Aldi Süd ist keine Quelle bekannt.
+
+**Prüfen, sobald `datex2_eround` in OCPDB auftaucht:**
+- Erscheinen die Stationen live, und verschwindet der passende Registereintrag?
+- Gibt es doppelte Stationen? EWE Go ist auch bei eRound Dateneigner, teils unter anderen Kennungen (`DE*2GO` statt `DE*EWE`).
+- Stimmen die Leistungsangaben? Eine [andere Auswertung](https://github.com/felixschirrmann/mobilithek/blob/HEAD/db/SCHEMA.md) fand bei der Gesamtleistung je Säule Einheitenfehler.
 
 ### Weitere Quellen
 
