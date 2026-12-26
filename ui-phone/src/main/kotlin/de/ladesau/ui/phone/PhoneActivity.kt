@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import de.ladesau.domain.model.Station
 import de.ladesau.domain.model.StationId
+import de.ladesau.presentation.MyTariffsProvider
 import de.ladesau.presentation.NearbyStationsProvider
 import de.ladesau.presentation.StationLinks
 import de.ladesau.ui.map.MapCamera
@@ -34,12 +35,17 @@ class PhoneActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val nearby = (application as NearbyStationsProvider).nearbyStations
+        val myTariffs = (application as MyTariffsProvider).myTariffs
+        lifecycleScope.launch { myTariffs.load() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { nearby.keepFresh() }
         }
         setContent {
             LadesauTheme {
                 val state by nearby.state.collectAsStateWithLifecycle()
+                val tariffs by myTariffs.state.collectAsStateWithLifecycle()
+                var isChoosingTariffs by rememberSaveable { mutableStateOf(false) }
+                val onTariffs = { isChoosingTariffs = true }
                 var openStationId by rememberSaveable { mutableStateOf<String?>(null) }
                 var view by rememberSaveable { mutableStateOf(NearbyView.LIST) }
                 var camera by rememberSaveable { mutableStateOf<MapCamera?>(null) }
@@ -48,14 +54,19 @@ class PhoneActivity : ComponentActivity() {
                 val askForLocation = rememberLauncherForActivityResult(RequestMultiplePermissions()) { refresh() }
 
                 val open = state.overview?.stations?.find { it.station.id.value == openStationId }
-                if (open != null) {
+                if (isChoosingTariffs) {
+                    BackHandler { isChoosingTariffs = false }
+                    TariffChoice(tariffs, myTariffs::choose, onBack = { isChoosingTariffs = false })
+                } else if (open != null) {
                     BackHandler { openStationId = null }
-                    StationDetail(open, onBack = { openStationId = null }, onNavigate = { navigateTo(open.station) })
+                    StationDetail(open, tariffs, onBack = { openStationId = null }, onNavigate = { navigateTo(open.station) }, onTariffs)
                 } else {
                     val onAskForLocation = { askForLocation.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)) }
                     val onOpen = { id: StationId -> openStationId = id.value }
                     when (view) {
-                        NearbyView.LIST -> NearbyList(state, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it })
+                        NearbyView.LIST -> NearbyList(
+                            state, tariffs, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it }, onTariffs,
+                        )
                         NearbyView.MAP -> NearbyMapPage(
                             state, camera, { camera = it }, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it },
                         )

@@ -54,6 +54,8 @@ Operator                Station                   ChargePoint             Connec
 | Preis | `ChargingPrice` | Preis je kWh, fest oder als Spanne (`PriceRange`), dazu eine Zeitgebühr (`TimeFee`), falls es eine gibt |
 | Preis am Ladepunkt | `TariffPrice` | Was **ein** Tarif an **einem** Ladepunkt kostet, mit den Vorbehalten „falls Partner" und „evtl. veraltet" |
 | Preisvergleich | `PriceComparison` | Der günstigste Preis aus deinen Tarifen und die, die günstiger sein könnten |
+| Preis an der Station | `StationPrice` | Die Preisvergleiche aller passenden Ladepunkte. Einen gemeinsamen Preis gibt es nur, wenn sie übereinstimmen. |
+| Deine Tarife | `MyTariffs` | Welche Tarife zur Auswahl stehen und welche du gewählt hast |
 
 ### Wörter, die leicht verwechselt werden
 
@@ -64,6 +66,8 @@ Operator                Station                   ChargePoint             Connec
 - **Unsere Station und die „Location" von OCPDB:** Manche Quellen melden jeden Ladepunkt als eigene Location. Zusammengefügt wird in `StationAssembler`.
 - **OCPDB und die Quellen dahinter:** OCPDB sammelt die Meldungen vieler Quellen, etwa `datex2_enbw`. Eine davon kann stehenbleiben, während OCPDB selbst einwandfrei antwortet.
 - **Live-Station und Registerstation:** Die eine kommt aus einer Quelle, die Status melden kann, die andere nur aus dem Register. Auch eine Live-Station kann gerade „Status unbekannt" zeigen.
+
+- **Kein Preis und „Preis unbekannt":** Ohne gewählten Tarif steht nirgends ein Preis, auch kein unbekannter. „Preis unbekannt" heißt: Du hast Tarife gewählt, aber für diese Säule lässt sich keiner bestimmen.
 
 ## 2. Bausteine
 
@@ -86,14 +90,14 @@ Operator                Station                   ChargePoint             Connec
 |---|---|---|---|
 | `domain` | Begriffe (`model`), Regeln (`rules`), Anschlüsse nach außen (`port`) | nichts | nein |
 | `source-ocpdb` | holt OCPDB-Daten und übersetzt sie in unsere Begriffe | `domain` | nein |
-| `source-tariffs` | liest die mitgelieferte Tarifliste (`tariffs.json`); noch nicht in `app` eingesteckt | `domain` | nein |
-| `presentation` | hält die Lage aktuell, enthält alle gemeinsamen Formulierungen | `domain` | nein |
+| `source-tariffs` | liest die mitgelieferte Tarifliste (`tariffs.json`) | `domain` | nein |
+| `presentation` | hält die Lage und deine Tarifauswahl, enthält alle gemeinsamen Formulierungen | `domain` | nein |
 | `ui-map` | Karte mit Markierungen, eigenem Standort und Quellenangabe; einziger Ort, der MapLibre und den Kartenanbieter kennt | `presentation` | ja |
 | `ui-phone` | Handy-Oberfläche mit Compose | `presentation`, `ui-map` | ja |
 | `ui-car` | Android-Auto-Oberfläche | `presentation`, `ui-map` | ja |
-| `app` | verbindet die Bausteine, liefert den Standort | alle | ja |
+| `app` | verbindet die Bausteine, liefert den Standort, speichert die Tarifauswahl | alle | ja |
 
-**Die Noppen** sind `StationSource`, `PositionSource` und `TariffSource`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
+**Die Noppen** sind `StationSource`, `PositionSource`, `TariffSource` und `TariffChoiceStore`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
 
 ### Regeln
 
@@ -137,6 +141,11 @@ Operator                Station                   ChargePoint             Connec
 - **Schrittgrenze:** Android Auto erlaubt fünf Schritte. Meldet es freie Aktualisierungen (`isAppDrivenRefreshEnabled`), zählt neu sortieren nicht dazu. Sonst füllt sich die Liste nur einmal auf, wenn der erste Abruf samt Register fertig ist, und ändert sich insgesamt höchstens zweimal von allein. So bleibt mindestens eine Sortierung für die Fahrt. Danach bittet sie mit „Aktualisieren ↻" um einen Druck auf die Schaltfläche. Der kostet nie einen Schritt: Neben der eigenen Karte führt er ohne freie Aktualisierung kurz über `RefreshScreen`, denn nach einem „Zurück" darf die Liste beliebig anders aussehen.
 - **Eigene oder fremde Säule:** Das entscheidet nur das Betreiberkürzel, nie der Betreibername. Ohne Kürzel, etwa bei Ersatzkennungen aus dem Register, ist der Preis unbekannt.
 - **Günstigster Preis:** Ein sicher geltender Preis geht vor „falls Partner", danach zählt bei Spannen die Obergrenze. Was günstiger sein könnte, steht in `maybeCheaper`. Grundgebühr und Zeitgebühr fließen nicht in den Vergleich ein.
+- **Tarife getrennt von Stationen:** `MyTariffs` ist wie `NearbyStations` eine gemeinsame Instanz für Handy und Auto, aber unabhängig davon. Ist die Tarifliste unbrauchbar, fehlen nur die Preise. Die Empfehlung kennt keine Preise.
+- **Tarifauswahl:** gibt es nur am Handy, vorausgewählt ist nichts. Sie liegt in den Einstellungen der App und ist von Sicherung und Geräteübertragung ausgenommen.
+- **Verschiedene Ladepunkte:** Ergeben die passenden Ladepunkte einer Station nicht denselben Vergleich, steht in der Liste „Preis je nach Ladepunkt" und in den Details der Preis an jedem Punkt. Im Auto gilt das, solange alle Punkte einzeln Platz haben.
+- **Preis in der Liste im Auto:** Er steht in der zweiten Textzeile, nie im Titel. Gekürzt wird immer hinten, deshalb steht alles Einschränkende vor der Zahl: „bis 0,89 €" bei einer Spanne, „evtl." bei „falls Partner" oder „evtl. veraltet", der Grund folgt dahinter. Ein sicherer Preis steht vor der Leistung und übersteht so das Kürzen. Trägt die Zeile eine Belegungsdauer oder den Status, kommt der Preis zuletzt.
+- **Preis im Detail im Auto:** Er bekommt eine eigene Zeile, solange dafür kein Ladepunkt weichen muss, sonst steht er unter jedem Punkt.
 - **Geld** steht in ganzen Cent und brutto (`Money`). Ein fehlender Preis ist `null`, nie 0.
 - **Karte zeigt die Liste:** Beide Karten bekommen einen `MapContent` aus derselben Lage wie die Liste und holen selbst keine Stationen. Im Auto tragen Zeile und Markierung dieselbe Nummer. Der eigene Standort ist der, auf den sich die Entfernungen beziehen, er springt also mit jedem Abruf weiter.
 - **Status hat eine Form:** frei = voller Kreis, belegt = Quadrat, außer Betrieb = Raute, unbekannt = hohler, gestrichelter Kreis (`MarkerStatus`). Farbe kommt nur dazu.

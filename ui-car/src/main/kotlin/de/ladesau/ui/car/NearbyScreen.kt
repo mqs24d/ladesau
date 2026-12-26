@@ -31,6 +31,7 @@ import androidx.lifecycle.lifecycleScope
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.rules.NearbyOverview
 import de.ladesau.domain.rules.NearbyStation
+import de.ladesau.presentation.MyTariffs
 import de.ladesau.presentation.NearbyStations
 import de.ladesau.presentation.Problem
 import de.ladesau.presentation.Wording
@@ -52,6 +53,7 @@ import kotlinx.coroutines.launch
 internal class NearbyScreen(
     carContext: CarContext,
     private val nearby: NearbyStations,
+    private val tariffs: MyTariffs,
     private val showOnMap: (MapContent) -> Unit = {},
     private val refreshIsFree: () -> Boolean = { carContext.allowsFreeRefresh() },
 ) : Screen(carContext) {
@@ -59,6 +61,7 @@ internal class NearbyScreen(
 
     init {
         lifecycleScope.launch { nearby.state.collect { invalidate() } }
+        lifecycleScope.launch { tariffs.state.collect { invalidate() } }
     }
 
     override fun onGetTemplate(): Template {
@@ -150,7 +153,7 @@ internal class NearbyScreen(
             .addText(overstay?.let(Wording::overstayShort) ?: line.status)
             .addText(details(line, hasOverstay = overstay != null))
             .setBrowsable(true)
-            .setOnClickListener { screenManager.push(StationScreen(carContext, nearby, station.station.id)) }
+            .setOnClickListener { screenManager.push(StationScreen(carContext, nearby, tariffs, station.station.id)) }
         if (carContext.allowsOwnMap()) {
             val icon = IconCompat.createWithBitmap(MarkerIcon.badge(carContext, line.marker))
             row.setImage(CarIcon.Builder(icon).build(), Row.IMAGE_TYPE_SMALL)
@@ -171,19 +174,23 @@ internal class NearbyScreen(
         return Metadata.Builder().setPlace(place).build()
     }
 
-    private fun details(line: Line, hasOverstay: Boolean): CharSequence = withDistance(
-        line.station,
-        listOfNotNull(
-            Wording.power(line.station.maxPower),
-            when {
-                // Oben steht schon die Ladesau, dafür rückt der Status hierher.
-                hasOverstay -> line.status
-                // Nur wenn nichts frei ist, hilft die Belegungsdauer weiter. Sonst kostet sie nur Platz.
-                line.isCurrent -> Wording.longestOccupied(line.station)
-                else -> null
-            },
-        ).joinToString(" · "),
-    )
+    private fun details(line: Line, hasOverstay: Boolean): CharSequence {
+        val power = Wording.power(line.station.maxPower)
+        val occupancy = when {
+            // Oben steht schon die Ladesau, dafür rückt der Status hierher.
+            hasOverstay -> line.status
+            // Nur wenn nichts frei ist, hilft die Belegungsdauer weiter. Sonst kostet sie nur Platz.
+            line.isCurrent -> Wording.longestOccupied(line.station)
+            else -> null
+        }
+        val price = if (line.isCurrent) tariffs.state.value.priceAt(line.station) else null
+        // Ein bekannter Preis steht vor der Leistung, denn nur dort übersteht er das Kürzen während der Fahrt.
+        // Der Belegung nimmt er keinen Platz weg: Steht sie in dieser Zeile, kommt er zuletzt.
+        val priceFirst = occupancy == null && price?.uniform?.cheapest != null
+        val priceText = price?.let(Wording::priceShort)
+        val parts = if (priceFirst) listOf(priceText, power) else listOf(power, occupancy, priceText)
+        return withDistance(line.station, parts.filterNotNull().joinToString(" · "))
+    }
 
     /** Android Auto verlangt die Entfernung als eigenes Element, damit es sie selbst formatieren kann. */
     private fun withDistance(station: NearbyStation, text: String) = SpannableString("  · $text").apply {

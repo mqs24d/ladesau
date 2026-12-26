@@ -2,17 +2,25 @@ package de.ladesau.presentation
 
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.OccupiedReason
+import de.ladesau.domain.model.Money
 import de.ladesau.domain.model.Operator
 import de.ladesau.domain.model.PlugType
 import de.ladesau.domain.model.Power
+import de.ladesau.domain.model.PriceRange
 import de.ladesau.domain.model.Station
+import de.ladesau.domain.model.Tariff
+import de.ladesau.domain.model.TimeFee
 import de.ladesau.domain.rules.AssessedPoint
 import de.ladesau.domain.rules.Availability
 import de.ladesau.domain.rules.NearbyOverview
 import de.ladesau.domain.rules.NearbyStation
 import de.ladesau.domain.rules.PointAssessment
+import de.ladesau.domain.rules.PriceComparison
+import de.ladesau.domain.rules.StationPrice
+import de.ladesau.domain.rules.TariffPrice
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -21,6 +29,7 @@ import kotlin.math.roundToInt
 /** Alle Formulierungen, die Handy und Auto gemeinsam nutzen. */
 public object Wording {
     private val time = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY)
+    private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY)
 
     /** Enthält nie veränderliche Werte: Android Auto wertet neue Titel als neuen Schritt. */
     public fun title(station: Station): String =
@@ -113,6 +122,87 @@ public object Wording {
 
     public fun nothingFound(overview: NearbyOverview): String =
         "Keine passende Station im Umkreis von ${(overview.coveredArea.radius.meters / 1_000).roundToInt()} km"
+
+    /** Preis in der Liste am Handy: „0,62 €/kWh, falls Partner · EWE Go". */
+    public fun price(price: StationPrice): String = price.uniform?.let(::price) ?: PRICE_VARIES
+
+    /** Preis samt Tarif und Vorbehalten. Der Vorbehalt steht direkt hinter dem Preis, damit er nicht zuerst wegfällt. */
+    public fun price(comparison: PriceComparison): String = comparison.cheapest?.let {
+        listOfNotNull(conditionalPrice(it), it.tariff.name, if (it.maybeOutdated) PRICE_OUTDATED else null).joinToString(" · ")
+    } ?: PRICE_UNKNOWN
+
+    /**
+     * Preis in der Liste im Auto, wo jede Zeile jederzeit abgeschnitten werden kann. Deshalb steht alles, was den
+     * Preis einschränkt, schon davor: „bis 0,89 €" bei einer Spanne, „evtl." bei jedem Vorbehalt. Der Grund folgt dahinter.
+     */
+    public fun priceShort(price: StationPrice): String {
+        val comparison = price.uniform ?: return PRICE_VARIES
+        val cheapest = comparison.cheapest ?: return PRICE_UNKNOWN
+        val range = cheapest.price.perKwh
+        val amount = listOfNotNull(
+            if (cheapest.onlyIfPartner || cheapest.maybeOutdated) "evtl." else null,
+            if (range.isExact) null else "bis",
+            money(range.highest),
+            cheapest.tariff.name,
+        ).joinToString(" ")
+        return listOfNotNull(
+            amount,
+            if (cheapest.onlyIfPartner) ONLY_IF_PARTNER else null,
+            if (cheapest.maybeOutdated) PRICE_OUTDATED else null,
+        ).joinToString(", ")
+    }
+
+    /** Was in den Details zum günstigsten Preis gehört: Zeitgebühr und Tarife, die günstiger sein könnten. */
+    public fun priceNotes(comparison: PriceComparison): List<String> = listOfNotNull(
+        comparison.cheapest?.price?.timeFee?.let(::timeFee),
+        comparison.maybeCheaper.takeIf { it.isNotEmpty() }
+            ?.joinToString("; ", prefix = "Evtl. günstiger: ") {
+                "${it.tariff.name} ${conditionalPrice(it)}" + if (it.maybeOutdated) ", $PRICE_OUTDATED" else ""
+            },
+    )
+
+    private fun conditionalPrice(price: TariffPrice): String =
+        perKwh(price.price.perKwh) + if (price.onlyIfPartner) ", $ONLY_IF_PARTNER" else ""
+
+    public fun perKwh(range: PriceRange): String =
+        if (range.isExact) "${money(range.highest)}/kWh" else "${amount(range.lowest)} bis ${money(range.highest)}/kWh"
+
+    public fun timeFee(fee: TimeFee): String {
+        val minutes = fee.after.toMinutes()
+        val after = if (minutes >= 60 && minutes % 60 == 0L) "${minutes / 60} Std." else duration(fee.after)
+        return "Zeitgebühr ab $after: ${money(fee.perMinute)}/min" + fee.atMost?.let { ", höchstens ${money(it)}" }.orEmpty()
+    }
+
+    public fun monthlyFee(tariff: Tariff): String =
+        if (tariff.monthlyFee == Money.ZERO) "Keine Grundgebühr" else "Grundgebühr ${money(tariff.monthlyFee)} im Monat"
+
+    /** Preise eines Tarifs in der Auswahl, je Art von Säule eine Zeile. */
+    public fun tariffPrices(tariff: Tariff): List<String> = listOf(
+        "Säulen von ${tariff.provider.name}: ${tariff.ownPrice?.let { perKwh(it.perKwh) } ?: PRICE_UNKNOWN}",
+        "Fremde Säulen: ${tariff.partnerPrice?.let { "${perKwh(it.perKwh)}, $ONLY_IF_PARTNER" } ?: PRICE_UNKNOWN}",
+    )
+
+    public fun checkedOn(tariff: Tariff, today: LocalDate = LocalDate.now()): String =
+        "Preise geprüft am ${date.format(tariff.check.on)}" + if (tariff.check.isOutdated(today)) ", evtl. veraltet" else ""
+
+    /** Beschriftung des Wegs zur Tarifauswahl. `null`, solange die Tarife noch laden. */
+    public fun wayToTariffs(tariffs: MyTariffsState): String? = when {
+        tariffs.isListBroken -> "Preise sind gerade nicht verfügbar"
+        tariffs.available == null -> null
+        tariffs.mine.isEmpty() -> "Tarife wählen, um Preise zu sehen"
+        else -> "Meine Tarife: ${tariffs.mine.joinToString(", ") { it.name }}"
+    }
+
+    public const val TARIFF_LIST_BROKEN: String = "Die Tarifliste ist nicht lesbar. Stationen und Status siehst du trotzdem, nur ohne Preise."
+    public const val PRICES_WITHOUT_GUARANTEE: String = "Preise ohne Gewähr. Verbindlich ist die App des Anbieters."
+    private const val PRICE_UNKNOWN = "Preis unbekannt"
+    private const val PRICE_VARIES = "Preis je nach Ladepunkt"
+    private const val PRICE_OUTDATED = "Preis evtl. veraltet"
+    private const val ONLY_IF_PARTNER = "falls Partner"
+
+    private fun money(money: Money): String = "${amount(money)} €"
+
+    private fun amount(money: Money): String = String.format(Locale.GERMANY, "%d,%02d", money.cents / 100, money.cents % 100)
 
     public fun problem(problem: Problem): String = when (problem) {
         Problem.LOCATION_PERMISSION_MISSING -> "Ladesau braucht deinen Standort, um Stationen in der Nähe zu finden."

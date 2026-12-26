@@ -300,7 +300,7 @@ Tarifliste (gepflegte Datei) ─────────────────
 | Handy-Oberfläche | Jetpack Compose, Material 3 | eigene Gestaltung ohne Altlasten |
 | Auto-Oberfläche | Car App Library, Kategorie POI | einziger Weg für Karte und Liste in dieser Art App |
 | Karte | MapLibre mit OpenStreetMap-Daten | keine Google-Kartenkosten; Kacheln und Stile von OpenFreeMap, siehe unten |
-| Lokaler Speicher | Room | Favoriten, Tarife, letzter Stand |
+| Lokaler Speicher | Tarifauswahl in den App-Einstellungen, später Room | Room erst für Favoriten und letzten Stand |
 
 **Aufbau in Bausteinen:** Begriffe, Module und ihre Regeln stehen in [ARCHITEKTUR.md](ARCHITEKTUR.md). Kern: Fachlogik ohne Android, Datenquelle austauschbar, Handy und Auto auf derselben Logik.
 

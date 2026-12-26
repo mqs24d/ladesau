@@ -30,6 +30,7 @@ import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.Power
 import de.ladesau.domain.model.StationId
 import de.ladesau.domain.rules.NearbyStation
+import de.ladesau.presentation.MyTariffsState
 import de.ladesau.presentation.NearbyState
 import de.ladesau.presentation.Problem
 import de.ladesau.presentation.Wording
@@ -43,11 +44,13 @@ private val POWER_CHOICES = listOf(
 @Composable
 internal fun NearbyList(
     state: NearbyState,
+    tariffs: MyTariffsState,
     onOpen: (StationId) -> Unit,
     onNeed: (ChargingNeed) -> Unit,
     onRefresh: () -> Unit,
     onAskForLocation: () -> Unit,
     onView: (NearbyView) -> Unit,
+    onTariffs: () -> Unit,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         LazyColumn(
@@ -56,6 +59,7 @@ internal fun NearbyList(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(state, NearbyView.LIST, onView, onNeed, onRefresh) }
+            Wording.wayToTariffs(tariffs)?.let { item { TariffsButton(it, onTariffs) } }
             state.problem?.let { problem -> item { ProblemCard(problem, onAskForLocation) } }
 
             val overview = state.overview
@@ -64,11 +68,17 @@ internal fun NearbyList(
                 return@LazyColumn
             }
             val recommended = overview.recommendation?.station
-            recommended?.let { item { StationCard(it, label = "Hinfahren: hier ist etwas frei", onOpen) } }
+            recommended?.let { item { StationCard(it, tariffs, label = "Hinfahren: hier ist etwas frei", onOpen) } }
             if (overview.stations.isEmpty()) item { Text(Wording.nothingFound(overview)) }
-            items(overview.stations.filter { it != recommended }, key = { it.station.id.value }) { StationCard(it, label = null, onOpen) }
+            items(overview.stations.filter { it != recommended }, key = { it.station.id.value }) { StationCard(it, tariffs, label = null, onOpen) }
         }
     }
+}
+
+/** Der Weg zur Tarifauswahl: bewusst nur eine Textzeile, denn ohne Preise ist die App vollständig nutzbar. */
+@Composable
+internal fun TariffsButton(label: String, onTariffs: () -> Unit) {
+    TextButton(onClick = onTariffs, contentPadding = PaddingValues(0.dp)) { Text(label) }
 }
 
 /** Zwei Ansichten derselben Auswahl. */
@@ -122,7 +132,7 @@ internal fun ProblemCard(problem: Problem, onAskForLocation: () -> Unit) {
 }
 
 @Composable
-private fun StationCard(nearby: NearbyStation, label: String?, onOpen: (StationId) -> Unit) {
+private fun StationCard(nearby: NearbyStation, tariffs: MyTariffsState, label: String?, onOpen: (StationId) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Card(
         onClick = { onOpen(nearby.station.id) },
@@ -147,6 +157,7 @@ private fun StationCard(nearby: NearbyStation, label: String?, onOpen: (StationI
                 Text("${Wording.distance(nearby.distance)} · ${Wording.power(nearby.maxPower)}", color = colors.onSurfaceVariant)
             }
             Wording.longestOccupied(nearby)?.let { Text(it, color = colors.onSurfaceVariant) }
+            tariffs.priceAt(nearby)?.let { Text(Wording.price(it)) }
         }
     }
 }
