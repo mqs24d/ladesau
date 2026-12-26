@@ -17,6 +17,13 @@ data class MapContent(
     val takenAt: Instant,
 )
 
+/** So viele Stationen wählt die Karte von selbst ins Bild. Mehr lägen in dichten Gegenden übereinander. */
+private const val STATIONS_IN_FOCUS = 5
+
+/** Du, die Empfehlung und die ersten Stationen der Liste. Alle anderen liegen womöglich außerhalb des Bilds. */
+fun focusOn(ownPosition: GeoPoint, markers: List<StationMarker>): List<GeoPoint> =
+    listOf(ownPosition) + markers.sortedBy { !it.isRecommended }.take(STATIONS_IN_FOCUS).map { it.position }
+
 data class StationMarker(
     val station: StationId,
     val position: GeoPoint,

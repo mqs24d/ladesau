@@ -33,19 +33,18 @@ import de.ladesau.presentation.Wording
 import de.ladesau.ui.map.MapCamera
 import de.ladesau.ui.map.MapContent
 import de.ladesau.ui.map.StationMap
+import de.ladesau.ui.map.focusOn
 import de.ladesau.ui.map.marker
-
-/** So viele der ersten Stationen sind beim Öffnen der Karte im Bild. */
-private const val STATIONS_IN_FOCUS = 5
 
 /** Dieselben Stationen in derselben Reihenfolge wie in der Liste, die Empfehlung zuerst. */
 internal fun mapContent(overview: NearbyOverview, position: GeoPoint): MapContent {
     val recommended = overview.recommendation?.station?.station?.id
-    val stations = overview.stations.sortedBy { it.station.id != recommended }
+    val markers = overview.stations.sortedBy { it.station.id != recommended }
+        .map { it.marker(isRecommended = it.station.id == recommended) }
     return MapContent(
-        markers = stations.map { it.marker(isRecommended = it.station.id == recommended) },
+        markers = markers,
         ownPosition = position,
-        focus = listOf(position) + stations.take(STATIONS_IN_FOCUS).map { it.station.position },
+        focus = focusOn(position, markers),
         takenAt = overview.takenAt,
     )
 }

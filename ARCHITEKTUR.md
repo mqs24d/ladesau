@@ -136,6 +136,7 @@ Operator                Station                   ChargePoint             Connec
 - **Geld** steht in ganzen Cent und brutto (`Money`). Ein fehlender Preis ist `null`, nie 0.
 - **Karte zeigt die Liste:** Beide Karten bekommen einen `MapContent` aus derselben Lage wie die Liste und holen selbst keine Stationen. Im Auto tragen Zeile und Markierung dieselbe Nummer. Der eigene Standort ist der, auf den sich die Entfernungen beziehen, er springt also mit jedem Abruf weiter.
 - **Status hat eine Form:** frei = voller Kreis, belegt = Quadrat, außer Betrieb = Raute, unbekannt = hohler, gestrichelter Kreis (`MarkerStatus`). Farbe kommt nur dazu.
+- **Ausschnitt der Karte:** Von selbst zeigt sie dich, die Empfehlung und insgesamt höchstens fünf Stationen (`focusOn`). Mehr lägen in dichten Gegenden übereinander. Geladen wird die Karte erst, wenn dieser Ausschnitt feststeht, bis dahin steht ein leerer Grund.
 - **Karte im Auto ab Car-API 7:** `MapWithContentTemplate` mit unserer Karte neben der Liste. Ältere Versionen zeigen Googles Listenkarte (`PlaceListMapTemplate`) mit denselben Zeilen.
 - **Karte ohne Netz:** Lädt der Kartenstil nicht binnen fünf Sekunden, stehen die Markierungen auf leerem Grund. Der nächste neue Datenstand löst einen neuen Versuch aus.
 - **Sprache:** Code auf Englisch, Kommentare, Tests und Oberfläche auf Deutsch.
