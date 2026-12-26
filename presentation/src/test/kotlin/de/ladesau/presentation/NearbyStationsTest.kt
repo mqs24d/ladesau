@@ -74,6 +74,17 @@ class NearbyStationsTest {
         assertEquals("lädt seit 12 min", Wording.point(state.overview!!.stations.single().points.single()))
     }
 
+    @Test fun `Entfernungen folgen der Fahrt auch ohne neue Daten`() = runTest {
+        nearby.refresh()
+        val further = GeoPoint(home.latitude + 0.1, home.longitude)
+        position = PositionResult.Found(further)
+        failure = StationSourceException(StationSourceException.Reason.UNREACHABLE)
+        nearby.refresh(force = true)
+        val state = nearby.state.value
+        assertEquals(further, state.position)
+        assertEquals(11_119.0, state.overview!!.stations.single().distance.meters, 5.0)
+    }
+
     @Test fun `anderer Bedarf wirkt sofort und ohne neuen Abruf`() = runTest {
         nearby.refresh()
         assertNull(nearby.state.value.overview!!.recommendation)

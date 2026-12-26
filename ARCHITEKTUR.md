@@ -107,7 +107,9 @@ Operator                Station                   ChargePoint             Connec
 - **Datenschutz:** Nur der auf rund 100 m gerundete Standort geht an OCPDB.
 - **Ausfall:** Der letzte Stand bleibt sichtbar, nach fünf Minuten aber ohne Empfehlung.
 - **Unplausible Belegung:** An Schnellladern gilt eine Belegung über vier Stunden als unklar. Der Wert ist gesetzt, nicht gemessen.
-- **Zeilen im Auto bleiben stehen:** Automatische Updates ändern nur Texte, nicht Titel oder Reihenfolge. Sonst verbraucht Android Auto seine fünf Schritte (`PinnedOrder`).
+- **Reihenfolge im Auto:** Im Stand ändern automatische Updates nur Texte. Neu sortiert wird nach 5 km Fahrt, wenn du an der ersten Station vorbei bist oder sie wegfällt, und um Lücken zu füllen (`PinnedOrder`).
+- **Vorbei** heißt: Die Station ist über 1 km weg und du entfernst dich von ihr (`DrivenTrack`). Sie rückt im Auto ganz ans Ende, auch hinter Stationen mit unbekanntem Status, und wird dort nicht mehr empfohlen.
+- **Schrittgrenze:** Android Auto erlaubt fünf Schritte. Meldet es freie Aktualisierungen (`isAppDrivenRefreshEnabled`), zählt neu sortieren nicht dazu. Sonst füllt sich die Liste nur einmal auf, wenn der erste Abruf samt Register fertig ist, und ändert sich insgesamt höchstens zweimal von allein. So bleibt mindestens eine Sortierung für die Fahrt. Danach bittet sie mit „Aktualisieren ↻" um einen Druck auf die Schaltfläche. Der zählt nie als Schritt.
 - **Sprache:** Code auf Englisch, Kommentare, Tests und Oberfläche auf Deutsch.
 
 ## 4. Bauen und testen
