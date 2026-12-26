@@ -1,0 +1,233 @@
+{
+ "items": [
+  {
+   "id": "310507",
+   "source": "datex2_enbw",
+   "address": "Daxlander Str. 72",
+   "postal_code": "76185",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.00729,
+    "lon": 8.34384
+   },
+   "operator": {
+    "name": "ENBW"
+   },
+   "evses": [
+    {
+     "uid": "262357130",
+     "evse_id": "DE*EBW*E904892*1",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-26T11:39:04Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      },
+      {
+       "standard": "DOMESTIC_F",
+       "max_electric_power": 3700
+      }
+     ]
+    },
+    {
+     "uid": "262357131",
+     "evse_id": "DE*EBW*E904892*2",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-26T11:32:53Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      },
+      {
+       "standard": "DOMESTIC_F",
+       "max_electric_power": 3700
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "322247",
+   "source": "datex2_ecomovement",
+   "address": "Gottesauer Straße 6",
+   "postal_code": "76131",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.008111,
+    "lon": 8.417233
+   },
+   "operator": {
+    "name": "MOON POWER GmbH"
+   },
+   "evses": [
+    {
+     "uid": "262427253",
+     "evse_id": "DE*POW*E03397",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-26T13:05:11Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 50000
+      }
+     ]
+    },
+    {
+     "uid": "262427254",
+     "evse_id": "DE*POW*E03398",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-26T15:38:51Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 22000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "324581",
+   "source": "datex2_ecomovement",
+   "address": "Theodor-Rehbock-Straße 4",
+   "postal_code": "76131",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.008461,
+    "lon": 8.437515
+   },
+   "operator": {
+    "name": "Lidl"
+   },
+   "evses": [
+    {
+     "uid": "262430962",
+     "evse_id": "DE*LDL*E00005169",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-26T15:15:23Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 60000
+      }
+     ]
+    },
+    {
+     "uid": "262430964",
+     "evse_id": "DE*LDL*E00005168",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-26T16:33:58Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "max_electric_power": 11000
+      }
+     ]
+    },
+    {
+     "uid": "262430963",
+     "evse_id": "DE*LDL*E00005167",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-26T16:13:38Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 60000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "370406",
+   "source": "datex2_ecomovement",
+   "address": "Kriegsstraße",
+   "postal_code": "76185",
+   "city": "Karlsruhe",
+   "coordinates": {
+    "lat": 49.005574,
+    "lon": 8.36683
+   },
+   "operator": {
+    "name": "enercity-Ladestation"
+   },
+   "evses": [
+    {
+     "uid": "262896920",
+     "evse_id": "DE*ENC*ELA001201*A01*B",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-22T20:27:36Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 200000
+      }
+     ]
+    },
+    {
+     "uid": "262896919",
+     "evse_id": "DE*ENC*ELA001201*A02*B",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-15T03:11:58Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 200000
+      }
+     ]
+    },
+    {
+     "uid": "262896917",
+     "evse_id": "DE*ENC*ELA001201*A03*B",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-02T03:22:56Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 200000
+      }
+     ]
+    },
+    {
+     "uid": "262896916",
+     "evse_id": "DE*ENC*ELA001201*A03*A",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-09T03:19:52Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 200000
+      }
+     ]
+    },
+    {
+     "uid": "262896915",
+     "evse_id": "DE*ENC*ELA001201*A02*A",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-10-27T14:00:37Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 200000
+      }
+     ]
+    },
+    {
+     "uid": "262896918",
+     "evse_id": "DE*ENC*ELA001201*A01*A",
+     "status": "AVAILABLE",
+     "status_last_updated": "2026-12-19T21:29:23Z",
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "max_electric_power": 200000
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "total_count": 4
+}

@@ -8,6 +8,14 @@ import java.time.Instant
 public interface StationSource {
     /** @throws StationSourceException wenn die Quelle gerade nichts Brauchbares liefert */
     public suspend fun stationsIn(area: SearchArea): StationSnapshot
+
+    /**
+     * Alles, was ein amtliches Register im Gebiet kennt, ohne Live-Status. Darf Stationen enthalten, die
+     * auch [stationsIn] liefert, und ein kleineres Gebiet abdecken. Ändert sich selten, die Quelle hält es vor.
+     *
+     * @throws StationSourceException wenn das Register gerade nicht erreichbar ist
+     */
+    public suspend fun registeredIn(area: SearchArea): List<Station> = emptyList()
 }
 
 /** Momentaufnahme der gemeldeten Stationen. */
