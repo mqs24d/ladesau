@@ -4,6 +4,7 @@ import de.ladesau.domain.model.ChargePoint
 import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
+import de.ladesau.domain.model.OperatorFilter
 import de.ladesau.domain.model.Power
 import de.ladesau.domain.model.SearchArea
 import de.ladesau.domain.model.Station
@@ -20,6 +21,9 @@ public data class NearbyOverview(
     val recommendation: Recommendation?,
     val coveredArea: SearchArea,
     val takenAt: Instant,
+    val operatorFilter: OperatorFilter,
+    /** Alle Betreiber mit passenden Stationen, auch die gerade ausgefilterten: Daraus wählst du. */
+    val operators: List<OperatorInReach>,
 ) {
     public companion object {
         /** Auf älteren Stand gründen wir keine Empfehlung und keine Ladesau mehr. */
@@ -30,16 +34,21 @@ public data class NearbyOverview(
             position: GeoPoint,
             need: ChargingNeed,
             now: Instant,
+            operatorFilter: OperatorFilter = OperatorFilter.ALL,
         ): NearbyOverview {
             val isFresh = Duration.between(snapshot.takenAt, now) <= MAX_AGE_FOR_ADVICE
-            val stations = StationAssembler.assemble(snapshot.stations)
+            val suitable = StationAssembler.assemble(snapshot.stations)
                 .mapNotNull { NearbyStation.of(it, position, need, now, isFresh) }
+            val stations = suitable
+                .filter { operatorFilter.accepts(it.station.operator) }
                 .sortedWith(compareBy({ !it.availability.isKnown }, { it.distance }))
             return NearbyOverview(
                 stations = stations,
                 recommendation = if (isFresh) recommend(stations) else null,
                 coveredArea = snapshot.coveredArea,
                 takenAt = snapshot.takenAt,
+                operatorFilter = operatorFilter,
+                operators = OperatorInReach.of(suitable),
             )
         }
     }

@@ -3,6 +3,7 @@ package de.ladesau.ui.phone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,6 +52,7 @@ internal fun NearbyList(
     onAskForLocation: () -> Unit,
     onView: (NearbyView) -> Unit,
     onTariffs: () -> Unit,
+    onOperators: () -> Unit,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         LazyColumn(
@@ -58,7 +60,7 @@ internal fun NearbyList(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header(state, NearbyView.LIST, onView, onNeed, onRefresh) }
+            item { Header(state, NearbyView.LIST, onView, onNeed, onOperators, onRefresh) }
             Wording.wayToTariffs(tariffs)?.let { item { TariffsButton(it, onTariffs) } }
             state.problem?.let { problem -> item { ProblemCard(problem, onAskForLocation) } }
 
@@ -85,7 +87,14 @@ internal fun TariffsButton(label: String, onTariffs: () -> Unit) {
 internal enum class NearbyView(val label: String) { LIST("Liste"), MAP("Karte") }
 
 @Composable
-internal fun Header(state: NearbyState, view: NearbyView, onView: (NearbyView) -> Unit, onNeed: (ChargingNeed) -> Unit, onRefresh: () -> Unit) {
+internal fun Header(
+    state: NearbyState,
+    view: NearbyView,
+    onView: (NearbyView) -> Unit,
+    onNeed: (ChargingNeed) -> Unit,
+    onOperators: () -> Unit,
+    onRefresh: () -> Unit,
+) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -98,7 +107,7 @@ internal fun Header(state: NearbyState, view: NearbyView, onView: (NearbyView) -
                 Text(if (state.isRefreshing) "Lädt …" else "Aktualisieren")
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             POWER_CHOICES.forEach { (label, power) ->
                 FilterChip(
                     selected = state.need.minPower == power,
@@ -106,6 +115,12 @@ internal fun Header(state: NearbyState, view: NearbyView, onView: (NearbyView) -
                     label = { Text(label) },
                 )
             }
+            FilterChip(
+                selected = state.operatorFilter.isActive,
+                onClick = onOperators,
+                enabled = state.overview != null,
+                label = { Text(Wording.operatorFilter(state.operatorFilter)) },
+            )
         }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             NearbyView.entries.forEachIndexed { index, choice ->

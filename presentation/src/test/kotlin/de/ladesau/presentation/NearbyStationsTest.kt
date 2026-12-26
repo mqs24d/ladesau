@@ -52,7 +52,12 @@ class NearbyStationsTest {
             return registered
         }
     }
-    private val nearby = NearbyStations(source, { position }.let { get -> object : PositionSource { override suspend fun currentPosition() = get() } }, clock)
+    private var savedFilter = OperatorFilter.ALL
+    private val filterStore = object : OperatorFilterStore {
+        override suspend fun load() = savedFilter
+        override fun save(filter: OperatorFilter) { savedFilter = filter }
+    }
+    private val nearby = NearbyStations(source, { position }.let { get -> object : PositionSource { override suspend fun currentPosition() = get() } }, filterStore, clock)
 
     @Test fun `zwei Oberflächen lösen nur einen Abruf aus`() = runTest {
         nearby.refresh()
@@ -149,5 +154,38 @@ class NearbyStationsTest {
         registerFailure = StationSourceException(StationSourceException.Reason.UNREACHABLE)
         nearby.refresh(force = true)
         assertEquals(listOf("1", "R"), shown())
+    }
+
+    @Test fun `gespeicherter Betreiberfilter gilt ab der ersten Liste`() = runTest {
+        savedFilter = OperatorFilter(setOf("EnBW"))
+        nearby.refresh()
+        val overview = nearby.state.value.overview!!
+        assertTrue(overview.stations.isEmpty())
+        assertTrue(Wording.nothingFound(overview).startsWith("Keine passende Station der gewählten Betreiber im Umkreis"))
+    }
+
+    @Test fun `Betreiberfilter wirkt ohne neuen Abruf, bleibt gespeichert und übersteht den nächsten`() = runTest {
+        nearby.refresh()
+        val before = calls
+        nearby.changeOperatorFilter(OperatorFilter(setOf("EnBW")))
+        assertTrue(nearby.state.value.overview!!.stations.isEmpty())
+        assertEquals(before, calls)
+        assertEquals(setOf("EnBW"), savedFilter.names)
+        nearby.refresh(force = true)
+        assertTrue(nearby.state.value.overview!!.stations.isEmpty())
+        nearby.changeOperatorFilter(OperatorFilter.ALL)
+        assertEquals(1, nearby.state.value.overview!!.stations.size)
+    }
+
+    @Test fun `Filterwechsel während eines Abrufs geht nicht verloren`() = runTest {
+        nearby.refresh()
+        gate = CompletableDeferred()
+        val running = launch { nearby.refresh(force = true) }
+        testScheduler.runCurrent()
+        nearby.changeOperatorFilter(OperatorFilter(setOf("EnBW")))
+        gate!!.complete(Unit)
+        running.join()
+        assertTrue(nearby.state.value.overview!!.stations.isEmpty())
+        assertEquals(setOf("EnBW"), nearby.state.value.operatorFilter.names)
     }
 }

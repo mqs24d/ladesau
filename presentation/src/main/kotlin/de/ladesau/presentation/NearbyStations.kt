@@ -3,8 +3,10 @@ package de.ladesau.presentation
 import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
+import de.ladesau.domain.model.OperatorFilter
 import de.ladesau.domain.model.SearchArea
 import de.ladesau.domain.model.Station
+import de.ladesau.domain.port.OperatorFilterStore
 import de.ladesau.domain.port.PositionResult
 import de.ladesau.domain.port.PositionSource
 import de.ladesau.domain.port.StationSnapshot
@@ -32,6 +34,7 @@ import java.time.Instant
 public class NearbyStations(
     private val stationSource: StationSource,
     private val positionSource: PositionSource,
+    private val operatorFilterStore: OperatorFilterStore,
     private val clock: Clock = Clock.systemUTC(),
 ) {
     /** [snapshot] enthält auch die ergänzten Registerstationen, [live] nur, was die Quelle live meldet. */
@@ -40,6 +43,7 @@ public class NearbyStations(
     private val refreshing = Mutex()
     @Volatile private var lastSighting: Sighting? = null
     private var lastAttempt: Instant? = null
+    @Volatile private var knowsOperatorFilter = false
     private var registered: List<Station> = emptyList()
 
     private val mutableState = MutableStateFlow(NearbyState())
@@ -62,6 +66,7 @@ public class NearbyStations(
         mutableState.update { it.copy(isRefreshing = true) }
         var completed = false
         try {
+            loadOperatorFilter()
             val problem = load()
             showAssessment { it.copy(problem = problem) }
             // Erst wenn die Live-Daten zu sehen sind: Auf das Register soll niemand warten.
@@ -76,7 +81,28 @@ public class NearbyStations(
 
     /** Wirkt sofort auf den letzten Stand, auch während ein Abruf läuft. */
     public fun changeNeed(need: ChargingNeed): Unit =
-        mutableState.update { it.copy(need = need, overview = assess(need), position = lastSighting?.position) }
+        change { it.copy(need = need) }
+
+    /** Wirkt wie [changeNeed] sofort, bleibt aber gespeichert. */
+    public fun changeOperatorFilter(filter: OperatorFilter) {
+        knowsOperatorFilter = true
+        change { it.copy(operatorFilter = filter) }
+        operatorFilterStore.save(filter)
+    }
+
+    private fun change(change: (NearbyState) -> NearbyState): Unit = mutableState.update {
+        val changed = change(it)
+        changed.copy(overview = assess(changed), position = lastSighting?.position)
+    }
+
+    /** Vor dem ersten Abruf, damit nie kurz die ungefilterte Liste erscheint. */
+    private suspend fun loadOperatorFilter() {
+        if (knowsOperatorFilter) return
+        val filter = operatorFilterStore.load()
+        // Was du inzwischen selbst gewählt hast, geht vor.
+        mutableState.update { if (knowsOperatorFilter) it else it.copy(operatorFilter = filter) }
+        knowsOperatorFilter = true
+    }
 
     private suspend fun load(): Problem? {
         val position = when (val result = positionSource.currentPosition()) {
@@ -130,13 +156,16 @@ public class NearbyStations(
      * Gerechnet wird abseits des Haupt-Threads, denn der muss Android Auto zügig antworten.
      */
     private suspend fun showAssessment(change: (NearbyState) -> NearbyState) {
-        val need = mutableState.value.need
-        val overview = withContext(Dispatchers.Default) { assess(need) }
-        mutableState.update { change(it).copy(overview = if (it.need == need) overview else assess(it.need), position = lastSighting?.position) }
+        val before = mutableState.value
+        val overview = withContext(Dispatchers.Default) { assess(before) }
+        mutableState.update {
+            val isSameChoice = it.need == before.need && it.operatorFilter == before.operatorFilter
+            change(it).copy(overview = if (isSameChoice) overview else assess(it), position = lastSighting?.position)
+        }
     }
 
-    private fun assess(need: ChargingNeed): NearbyOverview? =
-        lastSighting?.let { NearbyOverview.of(it.snapshot, it.position, need, clock.instant()) }
+    private fun assess(state: NearbyState): NearbyOverview? =
+        lastSighting?.let { NearbyOverview.of(it.snapshot, it.position, state.need, clock.instant(), state.operatorFilter) }
 
     private companion object {
         val NEAR_RADIUS: Distance = Distance(5_000.0)
@@ -154,6 +183,7 @@ public interface NearbyStationsProvider {
 /** Zustand für beide Oberflächen. Ein [problem] löscht den letzten bekannten Stand nicht. */
 public data class NearbyState(
     val need: ChargingNeed = ChargingNeed.DEFAULT,
+    val operatorFilter: OperatorFilter = OperatorFilter.ALL,
     val overview: NearbyOverview? = null,
     /** Dein Ort, auf den sich [overview] bezieht. */
     val position: GeoPoint? = null,

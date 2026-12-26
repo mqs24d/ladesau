@@ -60,13 +60,14 @@ internal fun NearbyMapPage(
     onRefresh: () -> Unit,
     onAskForLocation: () -> Unit,
     onView: (NearbyView) -> Unit,
+    onOperators: () -> Unit,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             val overview = state.overview
             val position = state.position
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Header(state, NearbyView.MAP, onView, onNeed, onRefresh)
+                Header(state, NearbyView.MAP, onView, onNeed, onOperators, onRefresh)
                 state.problem?.let { ProblemCard(it, onAskForLocation) }
                 if (overview?.stations?.isEmpty() == true) Text(Wording.nothingFound(overview))
                 if (overview == null && state.problem == null) CircularProgressIndicator(Modifier.padding(16.dp))

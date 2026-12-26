@@ -3,7 +3,7 @@ package de.ladesau.presentation
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.OccupiedReason
 import de.ladesau.domain.model.Money
-import de.ladesau.domain.model.Operator
+import de.ladesau.domain.model.OperatorFilter
 import de.ladesau.domain.model.PlugType
 import de.ladesau.domain.model.Power
 import de.ladesau.domain.model.PriceRange
@@ -33,7 +33,7 @@ public object Wording {
 
     /** Enthält nie veränderliche Werte: Android Auto wertet neue Titel als neuen Schritt. */
     public fun title(station: Station): String =
-        listOf(shortName(station.operator), station.address.street).filter(String::isNotBlank).joinToString(" · ")
+        listOf(station.operator.shortName, station.address.street).filter(String::isNotBlank).joinToString(" · ")
 
     public fun town(station: Station): String =
         "${station.address.postalCode} ${station.address.city}".trim()
@@ -121,7 +121,21 @@ public object Wording {
         "Stand ${time.format(instant.atZone(zone))} Uhr"
 
     public fun nothingFound(overview: NearbyOverview): String =
-        "Keine passende Station im Umkreis von ${(overview.coveredArea.radius.meters / 1_000).roundToInt()} km"
+        "Keine passende Station ${if (overview.operatorFilter.isActive) "der gewählten Betreiber " else ""}" +
+            "im Umkreis von ${(overview.coveredArea.radius.meters / 1_000).roundToInt()} km"
+
+    /** Beschriftung des Betreiberfilters: „Betreiber", „EWE Go" oder „3 Betreiber". */
+    public fun operatorFilter(filter: OperatorFilter): String = when (filter.names.size) {
+        0 -> "Betreiber"
+        1 -> filter.names.single()
+        else -> "${filter.names.size} Betreiber"
+    }
+
+    public fun stationCount(count: Int): String = when (count) {
+        0 -> "Gerade keine passende Station im Umkreis"
+        1 -> "1 Station"
+        else -> "$count Stationen"
+    }
 
     /** Preis in der Liste am Handy: „0,62 €/kWh, falls Partner · EWE Go". */
     public fun price(price: StationPrice): String = price.uniform?.let(::price) ?: PRICE_VARIES
@@ -213,11 +227,6 @@ public object Wording {
     }
 
     /** „Tesla" statt „Tesla, Inc.": Beim Fahren zählt jedes Zeichen. */
-    private fun shortName(operator: Operator): String =
-        operator.name.replace(LEGAL_FORM, "").trim().ifEmpty { operator.name }
-
-    private val LEGAL_FORM = Regex("[, ]+(GmbH|AG|SE|Inc\\.?|KG|eG|B\\.?V\\.?|mbH|& Co\\.?)(?=[ ,.]|$).*$")
-
     private fun plug(plug: PlugType): String = when (plug) {
         PlugType.CCS -> "CCS"
         PlugType.TYPE_2 -> "Typ 2"

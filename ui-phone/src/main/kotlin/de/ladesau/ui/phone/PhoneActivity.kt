@@ -46,6 +46,8 @@ class PhoneActivity : ComponentActivity() {
                 val tariffs by myTariffs.state.collectAsStateWithLifecycle()
                 var isChoosingTariffs by rememberSaveable { mutableStateOf(false) }
                 val onTariffs = { isChoosingTariffs = true }
+                var isChoosingOperators by rememberSaveable { mutableStateOf(false) }
+                val onOperators = { isChoosingOperators = true }
                 var openStationId by rememberSaveable { mutableStateOf<String?>(null) }
                 var view by rememberSaveable { mutableStateOf(NearbyView.LIST) }
                 var camera by rememberSaveable { mutableStateOf<MapCamera?>(null) }
@@ -57,6 +59,9 @@ class PhoneActivity : ComponentActivity() {
                 if (isChoosingTariffs) {
                     BackHandler { isChoosingTariffs = false }
                     TariffChoice(tariffs, myTariffs::choose, onBack = { isChoosingTariffs = false })
+                } else if (isChoosingOperators) {
+                    BackHandler { isChoosingOperators = false }
+                    OperatorChoice(state, nearby::changeOperatorFilter, onBack = { isChoosingOperators = false })
                 } else if (open != null) {
                     BackHandler { openStationId = null }
                     StationDetail(open, tariffs, onBack = { openStationId = null }, onNavigate = { navigateTo(open.station) }, onTariffs)
@@ -65,10 +70,10 @@ class PhoneActivity : ComponentActivity() {
                     val onOpen = { id: StationId -> openStationId = id.value }
                     when (view) {
                         NearbyView.LIST -> NearbyList(
-                            state, tariffs, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it }, onTariffs,
+                            state, tariffs, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it }, onTariffs, onOperators,
                         )
                         NearbyView.MAP -> NearbyMapPage(
-                            state, camera, { camera = it }, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it },
+                            state, camera, { camera = it }, onOpen, nearby::changeNeed, refresh, onAskForLocation, { view = it }, onOperators,
                         )
                     }
                 }

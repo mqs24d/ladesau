@@ -14,6 +14,7 @@ class LadesauApplication : Application(), NearbyStationsProvider, MyTariffsProvi
         NearbyStations(
             stationSource = OcpdbStationSource(),
             positionSource = AndroidPositionSource(this),
+            operatorFilterStore = AndroidOperatorFilterStore(this),
         )
     }
 
