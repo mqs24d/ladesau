@@ -70,7 +70,7 @@ public class NearbyStations(
 
     /** Wirkt sofort auf den letzten Stand, auch während ein Abruf läuft. */
     public fun changeNeed(need: ChargingNeed): Unit =
-        mutableState.update { it.copy(need = need, overview = assess(need)) }
+        mutableState.update { it.copy(need = need, overview = assess(need), position = lastSighting?.position) }
 
     private suspend fun load(): Problem? {
         val position = when (val result = positionSource.currentPosition()) {
@@ -78,6 +78,8 @@ public class NearbyStations(
             PositionResult.PermissionMissing -> return Problem.LOCATION_PERMISSION_MISSING
             PositionResult.Unavailable -> return Problem.LOCATION_UNAVAILABLE
         }
+        // Auch ohne neue Daten stimmen so Entfernungen und Empfehlung zum jetzigen Ort.
+        lastSighting = lastSighting?.copy(position = position)
         return try {
             if (lastSighting == null) {
                 // Beim ersten Mal zuerst die nahe Umgebung: Die ist schnell da, der Rest folgt.
@@ -106,7 +108,7 @@ public class NearbyStations(
     private suspend fun showAssessment(change: (NearbyState) -> NearbyState) {
         val need = mutableState.value.need
         val overview = withContext(Dispatchers.Default) { assess(need) }
-        mutableState.update { change(it).copy(overview = if (it.need == need) overview else assess(it.need)) }
+        mutableState.update { change(it).copy(overview = if (it.need == need) overview else assess(it.need), position = lastSighting?.position) }
     }
 
     private fun assess(need: ChargingNeed): NearbyOverview? =
@@ -129,6 +131,8 @@ public interface NearbyStationsProvider {
 public data class NearbyState(
     val need: ChargingNeed = ChargingNeed.DEFAULT,
     val overview: NearbyOverview? = null,
+    /** Dein Ort, auf den sich [overview] bezieht. */
+    val position: GeoPoint? = null,
     val problem: Problem? = null,
     val isRefreshing: Boolean = false,
 )
