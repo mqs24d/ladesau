@@ -4,6 +4,7 @@ import de.ladesau.domain.model.*
 import de.ladesau.domain.port.StationSnapshot
 import de.ladesau.domain.port.StationSourceException
 import de.ladesau.domain.port.StationSourceException.Reason
+import de.ladesau.domain.rules.RegisterSupplement
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import okhttp3.*
@@ -107,6 +108,53 @@ class OcpdbStationSourceTest {
         source.stationsIn(area.copy(radius = Distance(4_000.0))); assertTrue(lastWasFull())
         now = now.plusSeconds(15 * 60)
         source.stationsIn(area.copy(radius = Distance(4_000.0))); assertTrue(lastWasFull())
+    }
+
+    private val city = SearchArea(GeoPoint(49.009, 8.404), Distance(5_000.0))
+    private fun karlsruhe(part: String) = javaClass.getResource("/karlsruhe-$part.json")!!.readText()
+    private fun isRegister(url: HttpUrl) = url.queryParameter("source_uid") == "bnetza_api"
+
+    @Test fun `Register ergänzt Pfalzwerke, aber keine Säule doppelt`() = runTest {
+        val source = source { url -> 200 to karlsruhe(if (isRegister(url)) "register" else "live") }
+        val live = source.stationsIn(city)
+        val registered = source.registeredIn(city)
+        assertTrue(registered.flatMap { it.chargePoints }.all { it.status == StatusReport(PointState.NotReported, null) })
+
+        val added = RegisterSupplement.missing(registered, live)
+        assertEquals(setOf("Pfalzwerke AG"), added.map { it.operator.name }.toSet())
+        assertEquals(registered.count { it.operator.name == "Pfalzwerke AG" }, added.size)
+        assertTrue("Die Stichprobe enthält auch Dubletten", registered.size > added.size)
+    }
+
+    @Test fun `Register wird einmal geladen und lange behalten, Änderungen nur live`() = runTest {
+        val source = source { url -> 200 to karlsruhe(if (isRegister(url)) "register" else "live") }
+        repeat(3) {
+            source.stationsIn(city)
+            source.registeredIn(city.copy(radius = Distance(5_000.0 + it * 100)))
+            now = now.plusSeconds(60)
+        }
+        assertEquals(1, requests.count(::isRegister))
+        assertTrue(requests.filter { it.queryParameter("modified_since") != null }.let { it.size == 2 && it.none(::isRegister) })
+        assertTrue(requests.filterNot(::isRegister).all { it.queryParameter("exclude_source_uid") == "bnetza_api" })
+
+        source.registeredIn(city.copy(center = GeoPoint(49.03, 8.404)))
+        assertEquals("Nach Ortswechsel neu", 2, requests.count(::isRegister))
+        now = now.plus(Duration.ofHours(24))
+        source.registeredIn(city.copy(center = GeoPoint(49.03, 8.404)))
+        assertEquals("Nach einem Tag neu", 3, requests.count(::isRegister))
+    }
+
+    @Test fun `Registerausfall stört die Live-Daten nicht und wird erst nach einer Pause wiederholt`() = runTest {
+        var broken = true
+        val source = source { url -> if (isRegister(url) && broken) 503 to "" else 200 to karlsruhe(if (isRegister(url)) "register" else "live") }
+        suspend fun registerFails() = try { source.registeredIn(city); false } catch (_: StationSourceException) { true }
+        assertTrue(registerFails())
+        assertTrue(source.stationsIn(city).stations.isNotEmpty())
+        broken = false
+        assertTrue(registerFails())
+        assertEquals(1, requests.count(::isRegister))
+        now = now.plus(Duration.ofMinutes(5))
+        assertFalse(registerFails())
     }
 
     private fun total(count: Int) = recorded.replace(Regex("\"total_count\": \\d+"), "\"total_count\": $count")

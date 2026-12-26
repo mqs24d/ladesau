@@ -75,6 +75,20 @@ Möglicher Nutzen der Autobahn-API:
 - Ausstattung an der Autobahn, etwa Überdachung, Beleuchtung oder Toilette
 - Daten kommen je Autobahn, nicht je Umkreis; die App muss sie selbst nach Entfernung filtern
 
+### Ladesäulenregister als Ergänzung (26.12.2026)
+
+Manche Betreiber, etwa die Pfalzwerke, kennt OCPDB nur aus dem Register. Die App ergänzt diese Stationen mit „Status unbekannt". Damit keine Säule doppelt erscheint, wurden Register und Live-Daten in sechs Stadtgebieten verglichen (je 5 km Umkreis: Mannheim, Stuttgart, Karlsruhe, Landau, Oldenburg, Kaiserslautern; ausgewertet wurden 635 Registereinträge abseits des Rands).
+
+- **Gleiche EVSE-Kennung in beiden Quellen:** 92 Einträge. Davon lagen 82 höchstens 25 m auseinander, 88 höchstens 50 m, einer 189 m.
+- **Die Kennung allein reicht nicht:** Viele Registereinträge tragen eine Ersatzkennung (`BNETZA…`), und Betreiber heißen anders, zum Beispiel „ESEL.CAB GmbH" im Register und „ChargePoint" live.
+- **Bei Schnellladern ohne gleiche Kennung** waren Nachbarn derselben Leistungsklasse bis 50 m durchweg dieselbe Säule. Zwischen 55 und 100 m waren es fast nur fremde, etwa Pfalzwerke neben Lidl. Daher die Grenze von 50 m.
+- **Ausnahmen mit gleicher Adresse** (Aral, Vattenfall) lagen 54 bis 220 m auseinander. Daher bei gleicher Adresse 250 m.
+- **Leistungsklasse:** Neben langsamen Live-Säulen stehen oft Schnelllader eines anderen Betreibers. Ohne diese Prüfung wären sie verschwunden.
+
+Grenze: Bei langsamen Säulen in Innenstädten kann die 50-m-Regel vereinzelt eine echte Nachbarstation verdecken.
+
+**Live-Daten der Pfalzwerke (26.12.2026):** Auf der Mobilithek gibt es sie wahrscheinlich. Das öffentliche Angebot [AFIR-recharging-dyn-eRound](https://mobilithek.info/offers/961629419076456448) (Anbieter: Hamburger Energienetze GmbH) nennt die Pfalzwerke AG als Dateneigner. Für den Abruf wäre ein Mobilithek-Zugang nötig; ob die Daten vollständig und aktuell sind, ist nicht geprüft. OCPDB führt eRound bisher nicht als Quelle. Nähme MobiData BW eRound auf, bekämen die Stationen ohne Änderung an der App einen Live-Status.
+
 ### Weitere Quellen
 
 | Quelle | Rolle |

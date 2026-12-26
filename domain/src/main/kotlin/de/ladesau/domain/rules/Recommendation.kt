@@ -8,6 +8,6 @@ public sealed interface Recommendation {
     public data class DriveThere(override val station: NearbyStation) : Recommendation
 }
 
-/** Nächstgelegene Station mit freiem passendem Platz. Erwartet nach Entfernung sortierte Stationen. */
+/** Nächstgelegene Station mit freiem passendem Platz. Erwartet Stationen mit bekanntem Status nach Entfernung sortiert. */
 internal fun recommend(byDistance: List<NearbyStation>): Recommendation? =
     byDistance.firstOrNull { it.availability.free > 0 }?.let(Recommendation::DriveThere)

@@ -11,7 +11,10 @@ import de.ladesau.domain.port.StationSnapshot
 import java.time.Duration
 import java.time.Instant
 
-/** Lage im Umkreis: passende Stationen nach Entfernung, dazu höchstens eine Empfehlung. */
+/**
+ * Lage im Umkreis: passende Stationen nach Entfernung, solche ohne bekannten Status dahinter,
+ * dazu höchstens eine Empfehlung.
+ */
 public data class NearbyOverview(
     val stations: List<NearbyStation>,
     val recommendation: Recommendation?,
@@ -30,7 +33,7 @@ public data class NearbyOverview(
         ): NearbyOverview {
             val stations = StationAssembler.assemble(snapshot.stations)
                 .mapNotNull { NearbyStation.of(it, position, need, now) }
-                .sortedBy { it.distance }
+                .sortedWith(compareBy({ !it.availability.isKnown }, { it.distance }))
             val isFresh = Duration.between(snapshot.takenAt, now) <= MAX_AGE_FOR_ADVICE
             return NearbyOverview(
                 stations = stations,
@@ -70,6 +73,9 @@ public data class AssessedPoint(val point: ChargePoint, val assessment: PointAss
 /** Belegung einer Station, gezählt über passende Ladepunkte. */
 public data class Availability(val free: Int, val occupied: Int, val outOfService: Int, val unclear: Int) {
     val total: Int get() = free + occupied + outOfService + unclear
+
+    /** Wir wissen von mindestens einem Ladepunkt, was mit ihm ist. */
+    val isKnown: Boolean get() = unclear < total
 
     public companion object {
         public fun of(assessments: List<PointAssessment>): Availability = Availability(

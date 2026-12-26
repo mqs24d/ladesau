@@ -21,6 +21,10 @@ class NearbyStationsTest {
     private var calls = 0
     private val areas = mutableListOf<SearchArea>()
     private var gate: CompletableDeferred<Unit>? = null
+    private var registered = emptyList<Station>()
+    private var registerCalls = 0
+    private var registerGate: CompletableDeferred<Unit>? = null
+    private var registerFailure: StationSourceException? = null
     private val since = now.minusSeconds(600)
 
     private val source = object : StationSource {
@@ -39,6 +43,13 @@ class NearbyStationsTest {
                 ),
             )
             return StationSnapshot(listOf(station), area, now)
+        }
+
+        override suspend fun registeredIn(area: SearchArea): List<Station> {
+            registerCalls++
+            registerGate?.await()
+            registerFailure?.let { throw it }
+            return registered
         }
     }
     private val nearby = NearbyStations(source, { position }.let { get -> object : PositionSource { override suspend fun currentPosition() = get() } }, clock)
@@ -94,5 +105,38 @@ class NearbyStationsTest {
         gate = null
         nearby.refresh()
         assertNotNull(nearby.state.value.overview)
+    }
+
+    private val pfalzwerke = Station(
+        StationId("R"), Operator("Pfalzwerke AG"), Address("Weg 2", "26655", "Westerstede"), GeoPoint(53.141, 8.21),
+        listOf(ChargePoint(EvseId.of("R"), listOf(Connector(PlugType.CCS, Power.kilowatts(300))), StatusReport(PointState.NotReported, null))),
+    )
+    private fun shown() = nearby.state.value.overview!!.stations.map { it.station.id.value }
+
+    @Test fun `Live-Daten sind schon zu sehen, während das Register lädt`() = runTest {
+        registered = listOf(pfalzwerke)
+        registerGate = CompletableDeferred()
+        val job = launch { nearby.refresh() }
+        while (registerCalls == 0) yield()
+        assertEquals(listOf("1"), shown())
+        assertEquals(20_000.0, nearby.state.value.overview!!.coveredArea.radius.meters, 0.0)
+        registerGate!!.complete(Unit)
+        job.join()
+        assertEquals(listOf("1", "R"), shown())
+        assertEquals("Status unbekannt", Wording.availability(nearby.state.value.overview!!.stations.last().availability))
+    }
+
+    @Test fun `Registerausfall ist kein Problem, Bekanntes bleibt stehen`() = runTest {
+        registerFailure = StationSourceException(StationSourceException.Reason.UNREACHABLE)
+        registered = listOf(pfalzwerke)
+        nearby.refresh()
+        assertNull(nearby.state.value.problem)
+        assertEquals(listOf("1"), shown())
+        registerFailure = null
+        nearby.refresh(force = true)
+        assertEquals(listOf("1", "R"), shown())
+        registerFailure = StationSourceException(StationSourceException.Reason.UNREACHABLE)
+        nearby.refresh(force = true)
+        assertEquals(listOf("1", "R"), shown())
     }
 }

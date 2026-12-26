@@ -24,13 +24,20 @@ internal object OcpdbTranslator {
         val points = dto.evses.mapNotNull(::chargePoint)
         if (points.isEmpty()) return null
         return Station(
-            id = StationId("ocpdb:${dto.id}"),
+            id = stationId(dto),
             operator = Operator(operatorName(dto)),
             address = Address(dto.address.orEmpty().trim(), dto.postalCode.orEmpty().trim(), dto.city.orEmpty().trim()),
             position = GeoPoint(dto.coordinates.lat, dto.coordinates.lon),
             chargePoints = points,
         )
     }
+
+    /**
+     * Beim Zusammenfügen gewinnt die alphabetisch erste Kennung. „register" steht hinter jeder Ziffer,
+     * damit eine Live-Station ihre Kennung behält, wenn das Register später dazukommt.
+     */
+    private fun stationId(dto: LocationDto) =
+        StationId(if (dto.source == OcpdbApi.REGISTER_SOURCE) "ocpdb:register:${dto.id}" else "ocpdb:${dto.id}")
 
     private fun chargePoint(dto: EvseDto): ChargePoint? {
         val state = when (dto.status) {

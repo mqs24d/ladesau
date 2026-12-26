@@ -1,12 +1,10 @@
 package de.ladesau.source.ocpdb
 
-import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.SearchArea
+import de.ladesau.domain.model.Station
 import de.ladesau.domain.port.StationSnapshot
 import de.ladesau.domain.port.StationSource
-import de.ladesau.domain.port.StationSourceException
-import de.ladesau.domain.port.StationSourceException.Reason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -15,13 +13,13 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.round
-import kotlin.math.sqrt
 
 /**
  * Stationen mit Live-Status aus der Open ChargePoint DataBase von MobiData BW.
  *
  * Ein ganzer Umkreis dauert dort Sekunden, eine Änderungsabfrage nur Bruchteile. Deshalb wird einmal
  * vollständig geladen und danach, solange du in der Gegend bleibst, nur noch nachgetragen.
+ * Das Ladesäulenregister läuft getrennt davon, siehe [OcpdbRegister].
  */
 public class OcpdbStationSource internal constructor(
     private val api: OcpdbApi,
@@ -39,6 +37,7 @@ public class OcpdbStationSource internal constructor(
         val updatedAt: Instant,
     )
 
+    private val register = OcpdbRegister(api, clock)
     private val loading = Mutex()
     private var last: Loaded? = null
 
@@ -56,6 +55,10 @@ public class OcpdbStationSource internal constructor(
         }
     }
 
+    override suspend fun registeredIn(area: SearchArea): List<Station> = withContext(Dispatchers.Default) {
+        register.stationsIn(area.copy(center = area.center.coarse()))
+    }
+
     private fun Loaded.stillFits(wanted: SearchArea): Boolean =
         requested.radius == wanted.radius &&
             covered.center.distanceTo(wanted.center).meters <= covered.radius.meters / 4 &&
@@ -64,8 +67,8 @@ public class OcpdbStationSource internal constructor(
     /** `null`, wenn es zu viele Änderungen für eine Antwort sind. */
     private suspend fun withChanges(loaded: Loaded): Loaded? {
         val now = clock.instant()
-        val changes = api.locations(loaded.covered, changedSince = loaded.updatedAt - CLOCK_TOLERANCE)
-        if (changes.isCut()) return null
+        val changes = api.locations(Feed.LIVE, loaded.covered, changedSince = loaded.updatedAt - CLOCK_TOLERANCE)
+        if (changes.isCut) return null
         return Loaded(
             requested = loaded.requested,
             covered = loaded.covered,
@@ -76,32 +79,13 @@ public class OcpdbStationSource internal constructor(
     }
 
     private suspend fun loadAll(wanted: SearchArea): Loaded {
-        var covered = wanted.copy(radius = manageableRadius(wanted))
-        repeat(MAX_ATTEMPTS) {
-            val now = clock.instant()
-            val page = api.locations(covered)
-            if (!page.isCut()) return Loaded(wanted, covered, page.items.associateBy { it.id }, now, now)
-            // Zu viele Treffer. Blättern ist bei OCPDB stark begrenzt, also lieber ein kleinerer Umkreis.
-            covered = covered.copy(radius = Distance(covered.radius.meters / 2))
-        }
-        throw StationSourceException(Reason.UNUSABLE_ANSWER)
+        val page = api.wholeArea(Feed.LIVE, wanted, COMFORTABLE_COUNT, clock)
+        return Loaded(wanted, page.covered, page.locations.associateBy { it.id }, page.askedAt, page.askedAt)
     }
-
-    /** Zählen ist billig. In dichten Gegenden den Umkreis gleich passend wählen, statt zweimal groß abzufragen. */
-    private suspend fun manageableRadius(wanted: SearchArea): Distance {
-        if (wanted.radius <= ALWAYS_MANAGEABLE) return wanted.radius
-        val total = api.count(wanted)
-        if (total <= COMFORTABLE_COUNT) return wanted.radius
-        val shrunk = wanted.radius.meters * sqrt(COMFORTABLE_COUNT.toDouble() / total)
-        return maxOf(Distance(shrunk), ALWAYS_MANAGEABLE)
-    }
-
-    private fun LocationsDto.isCut() = totalCount > items.size
 
     private companion object {
+        /** Mehr Einträge brauchen in dichten Gegenden spürbar länger. */
         const val COMFORTABLE_COUNT = 250
-        const val MAX_ATTEMPTS = 5
-        val ALWAYS_MANAGEABLE = Distance(5_000.0)
 
         /** Fängt auf, was Änderungsabfragen nicht zeigen, z. B. gelöschte Einträge. */
         val FULL_RELOAD_AFTER: Duration = Duration.ofMinutes(15)

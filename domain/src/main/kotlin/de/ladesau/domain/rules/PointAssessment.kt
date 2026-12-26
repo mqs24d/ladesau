@@ -20,7 +20,7 @@ public sealed interface PointAssessment {
     public data class Unclear(val implausiblyOccupiedFor: Duration?) : PointAssessment
 }
 
-private val FAST_CHARGING: Power = Power.kilowatts(50)
+internal val FAST_CHARGING: Power = Power.kilowatts(50)
 
 /** Länger lädt an einem Schnelllader praktisch niemand. An langsamen Punkten wird über Nacht geparkt. */
 private val LONGEST_PLAUSIBLE_FAST_CHARGE: Duration = Duration.ofHours(4)
