@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -14,9 +15,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -27,8 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.StationId
-import de.ladesau.domain.rules.NearbyOverview
-import de.ladesau.presentation.NearbyState
+import de.ladesau.presentation.SearchState
 import de.ladesau.presentation.Wording
 import de.ladesau.ui.map.MapCamera
 import de.ladesau.ui.map.MapContent
@@ -36,25 +39,34 @@ import de.ladesau.ui.map.StationMap
 import de.ladesau.ui.map.focusOn
 import de.ladesau.ui.map.marker
 
-/** Dieselben Stationen in derselben Reihenfolge wie in der Liste, die Empfehlung zuerst. */
-internal fun mapContent(overview: NearbyOverview, position: GeoPoint): MapContent {
-    val recommended = overview.recommendation?.station?.station?.id
-    val markers = overview.stations.sortedBy { it.station.id != recommended }
+/**
+ * Dieselben Stationen in derselben Reihenfolge wie in der Liste, die Empfehlung zuerst.
+ * Am Suchort bleibt die Karte auch stehen, solange noch nichts gefunden ist. Sonst `null`, bis die erste Lage da ist.
+ */
+internal fun mapContent(state: SearchState): MapContent? {
+    val ownPosition = state.ownPosition ?: return null
+    val overview = state.nearby.overview
+    if (overview == null && state.place == null) return null
+    val recommended = overview?.recommendation?.station?.station?.id
+    val markers = overview?.stations.orEmpty().sortedBy { it.station.id != recommended }
         .map { it.marker(isRecommended = it.station.id == recommended) }
     return MapContent(
         markers = markers,
-        ownPosition = position,
-        focus = focusOn(position, markers),
-        takenAt = overview.takenAt,
+        ownPosition = ownPosition,
+        focus = focusOn(state.place ?: ownPosition, markers),
+        takenAt = overview?.takenAt,
+        searchPlace = state.place,
     )
 }
 
 /** Die Kartenansicht: oben dasselbe wie über der Liste, darunter die Karte. */
 @Composable
 internal fun NearbyMapPage(
-    state: NearbyState,
+    search: SearchState,
     camera: MapCamera?,
     onCamera: (MapCamera) -> Unit,
+    onSearchAt: (GeoPoint) -> Unit,
+    onBackToMe: () -> Unit,
     onOpen: (StationId) -> Unit,
     onNeed: (ChargingNeed) -> Unit,
     onRefresh: () -> Unit,
@@ -62,30 +74,49 @@ internal fun NearbyMapPage(
     onView: (NearbyView) -> Unit,
     onOperators: () -> Unit,
 ) {
+    val state = search.nearby
+    val content = remember(state.overview, search.place, search.ownPosition) { mapContent(search) }
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             val overview = state.overview
-            val position = state.position
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Header(state, NearbyView.MAP, onView, onNeed, onOperators, onRefresh)
                 state.problem?.let { ProblemCard(it, onAskForLocation) }
                 if (overview?.stations?.isEmpty() == true) Text(Wording.nothingFound(overview))
-                if (overview == null && state.problem == null) CircularProgressIndicator(Modifier.padding(16.dp))
+                if (content == null && state.problem == null) CircularProgressIndicator(Modifier.padding(16.dp))
             }
-            if (overview != null && position != null) {
-                val content = remember(overview, position) { mapContent(overview, position) }
-                NearbyMap(content, camera, onCamera, onOpen, Modifier.fillMaxWidth().weight(1f))
+            if (content != null) {
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    NearbyMap(search, content, camera, onCamera, onBackToMe, onOpen, Modifier.matchParentSize())
+                    SearchHereButton(search, camera, onSearchAt, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                }
             }
         }
+    }
+}
+
+/** Du hast die Karte selbst so weit verschoben, dass sich dort eine Suche lohnt. */
+internal fun offersSearch(search: SearchState, camera: MapCamera): Boolean = camera.isByHand && search.isWorthSearchingAt(camera.center)
+
+/** Erscheint, sobald du die Karte weit genug verschoben hast. Gesucht wird in der Mitte des Ausschnitts. */
+@Composable
+private fun SearchHereButton(search: SearchState, camera: MapCamera?, onSearchAt: (GeoPoint) -> Unit, modifier: Modifier) {
+    if (camera == null) return
+    when {
+        offersSearch(search, camera) -> Button(onClick = { onSearchAt(camera.center) }, modifier) { Text(Wording.SEARCH_HERE) }
+        search.place != null && search.nearby.overview == null && search.nearby.isRefreshing ->
+            FilledTonalButton(onClick = {}, modifier, enabled = false) { Text(Wording.SEARCHING) }
     }
 }
 
 /** @param camera der zuletzt gesehene Ausschnitt, `null` beim ersten Öffnen */
 @Composable
 private fun NearbyMap(
+    search: SearchState,
     content: MapContent,
     camera: MapCamera?,
     onCamera: (MapCamera) -> Unit,
+    onBackToMe: () -> Unit,
     onOpen: (StationId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -106,6 +137,20 @@ private fun NearbyMap(
         if (camera != null) map.moveTo(camera) else map.frame(content.focus)
         onDispose { map.close() }
     }
+    val hasStations = content.markers.isNotEmpty()
+    var framedPlace by remember { mutableStateOf(search.place) }
+    var isFramePending by remember { mutableStateOf(search.place != null && !hasStations) }
+    LaunchedEffect(search.place, hasStations) {
+        if (search.place != framedPlace) {
+            framedPlace = search.place
+            isFramePending = true
+        }
+        if (!isFramePending || (search.place != null && !hasStations)) return@LaunchedEffect
+        isFramePending = false
+        // Hast du inzwischen weitergeschoben, bleibt dein Ausschnitt.
+        val hasMovedOn = search.place != null && camera != null && offersSearch(search, camera)
+        if (!hasMovedOn) map.frame(content.focus)
+    }
     Box(modifier) {
         AndroidView(
             factory = { map.view },
@@ -116,8 +161,8 @@ private fun NearbyMap(
             modifier = Modifier.matchParentSize().clipToBounds(),
         )
         FilledTonalButton(
-            onClick = { map.frame(content.focus) },
+            onClick = { if (search.place != null) onBackToMe() else map.frame(content.focus) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 32.dp),
-        ) { Text("Mein Umkreis") }
+        ) { Text(Wording.AROUND_ME) }
     }
 }

@@ -13,16 +13,18 @@ data class MapContent(
     val ownPosition: GeoPoint,
     /** Diese Orte sollen im Bild sein, wenn die Karte ihren Ausschnitt selbst wählt. */
     val focus: List<GeoPoint>,
-    /** Stand der Daten. Ein neuer Stand heißt auch: Das Netz ist wieder da. */
-    val takenAt: Instant,
+    /** Stand der Daten. Ein neuer Stand heißt auch: Das Netz ist wieder da. `null`, solange noch keine Daten da sind. */
+    val takenAt: Instant?,
+    /** Der Suchort, wenn nicht um dich herum gesucht wird. */
+    val searchPlace: GeoPoint? = null,
 )
 
 /** So viele Stationen wählt die Karte von selbst ins Bild. Mehr lägen in dichten Gegenden übereinander. */
 private const val STATIONS_IN_FOCUS = 5
 
-/** Du, die Empfehlung und die ersten Stationen der Liste. Alle anderen liegen womöglich außerhalb des Bilds. */
-fun focusOn(ownPosition: GeoPoint, markers: List<StationMarker>): List<GeoPoint> =
-    listOf(ownPosition) + markers.sortedBy { !it.isRecommended }.take(STATIONS_IN_FOCUS).map { it.position }
+/** Du oder der Suchort, die Empfehlung und die ersten Stationen der Liste. Alle anderen liegen womöglich außerhalb des Bilds. */
+fun focusOn(center: GeoPoint, markers: List<StationMarker>): List<GeoPoint> =
+    listOf(center) + markers.sortedBy { !it.isRecommended }.take(STATIONS_IN_FOCUS).map { it.position }
 
 data class StationMarker(
     val station: StationId,

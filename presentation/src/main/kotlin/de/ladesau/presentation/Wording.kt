@@ -55,6 +55,14 @@ public object Wording {
             String.format(Locale.GERMANY, "%.1f km", distance.meters / 1_000)
         }
 
+    /** Hinter einer Entfernung in den Details. Sie gilt ab dem Suchort, wenn nicht um dich herum gesucht wird. */
+    public fun asTheCrowFlies(isElsewhere: Boolean): String = if (isElsewhere) "Luftlinie vom Suchort" else "Luftlinie"
+
+    public const val SEARCHED_ELSEWHERE: String = "Suche an der gewählten Kartenstelle, Entfernungen ab dort"
+    public const val SEARCH_HERE: String = "Hier suchen"
+    public const val SEARCHING: String = "Sucht …"
+    public const val AROUND_ME: String = "Mein Umkreis"
+
     public fun power(power: Power): String = "${power.watts / 1_000} kW"
 
     public fun point(assessed: AssessedPoint): String = when (val it = assessed.assessment) {
