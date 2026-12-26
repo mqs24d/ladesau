@@ -1,0 +1,687 @@
+{
+ "items": [
+  {
+   "name": "004078",
+   "address": "Hauptstraße 21",
+   "postal_code": "26209",
+   "city": "Hatten",
+   "country": "DEU",
+   "time_zone": "+01:00",
+   "last_updated": "2026-12-25T03:33:41Z",
+   "has_in_person_support": false,
+   "facilities": [],
+   "facility_description": "",
+   "id": "392833",
+   "publish": true,
+   "original_id": "747c03a3-62f7-469d-8074-80fb737bb160",
+   "modified_at": "2026-12-26T01:00:48Z",
+   "source": "datex2_ewe",
+   "official_region_code": "034580009009",
+   "energy_mix": {
+    "is_green_energy": true,
+    "energy_sources": null,
+    "environ_impact": null,
+    "supplier_name": null,
+    "energy_product_name": null
+   },
+   "opening_times": {
+    "twentyfourseven": true
+   },
+   "coordinates": {
+    "latitude": 53.02091,
+    "longitude": 8.34885,
+    "lat": 53.02091,
+    "lon": 8.34885
+   },
+   "operator": {
+    "name": "DE*EWE",
+    "emobility_uid": "DE*EWE"
+   },
+   "evses": [
+    {
+     "uid": "263023481",
+     "evse_id": "DE*EWE*E004078S01*01",
+     "status": "CHARGING",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-23T15:42:29Z",
+     "status_last_updated": "2026-12-23T09:22:58Z",
+     "original_uid": "9979a6ed-3bf8-4f8a-ae75-cd1f64511a0f",
+     "modified_at": "2026-12-26T01:00:48Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 95,
+       "max_electric_power": 22000,
+       "last_updated": "2026-12-23T15:42:29Z",
+       "id": "263811638",
+       "original_id": "0",
+       "modified_at": "2026-12-25T02:04:03Z"
+      }
+     ]
+    },
+    {
+     "uid": "263023482",
+     "evse_id": "DE*EWE*E004078S01*04",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-25T03:33:41Z",
+     "status_last_updated": "2026-12-23T08:15:09Z",
+     "original_uid": "3d1ff757-f2ed-47cd-9193-f3d244c602ac",
+     "modified_at": "2026-12-26T01:00:48Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 95,
+       "max_electric_power": 22000,
+       "last_updated": "2026-12-25T03:33:41Z",
+       "id": "263811639",
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:00:48Z"
+      }
+     ]
+    },
+    {
+     "uid": "263023480",
+     "evse_id": "DE*EWE*E004078S01*03",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-25T03:33:41Z",
+     "status_last_updated": "2026-12-23T08:15:09Z",
+     "original_uid": "3b598fa3-6b25-4712-9fcb-1bb068742d9f",
+     "modified_at": "2026-12-26T01:00:48Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 95,
+       "max_electric_power": 22000,
+       "last_updated": "2026-12-25T03:33:41Z",
+       "id": "263811637",
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:00:48Z"
+      }
+     ]
+    },
+    {
+     "uid": "263023483",
+     "evse_id": "DE*EWE*E004078S01*02",
+     "status": "CHARGING",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-25T03:33:41Z",
+     "status_last_updated": "2026-12-23T12:48:17Z",
+     "original_uid": "3613087e-9e16-4e68-8c03-8d016c755d17",
+     "modified_at": "2026-12-26T01:00:48Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 95,
+       "max_electric_power": 22000,
+       "last_updated": "2026-12-25T03:33:41Z",
+       "id": "263811640",
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:00:48Z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "address": "Friedrichsfehner Straße 1b",
+   "postal_code": "26188",
+   "city": "Edewecht",
+   "country": "DEU",
+   "time_zone": "Europe/Berlin",
+   "last_updated": "2026-12-26T10:03:26Z",
+   "help_phone": "+49 721 72 586 460",
+   "has_in_person_support": false,
+   "facilities": [],
+   "facility_description": "",
+   "id": "309548",
+   "publish": true,
+   "original_id": "800006667",
+   "modified_at": "2026-12-26T11:16:53Z",
+   "source": "datex2_enbw",
+   "official_region_code": "034510004004",
+   "energy_mix": {
+    "is_green_energy": true,
+    "energy_sources": null,
+    "environ_impact": null,
+    "supplier_name": null,
+    "energy_product_name": null
+   },
+   "opening_times": {
+    "twentyfourseven": true
+   },
+   "coordinates": {
+    "latitude": 53.12326,
+    "longitude": 8.085511,
+    "lat": 53.12326,
+    "lon": 8.085511
+   },
+   "operator": {
+    "name": "ENBW",
+    "emobility_uid": "EBW"
+   },
+   "evses": [
+    {
+     "uid": "262351223",
+     "evse_id": "DE*EBW*E906748*1",
+     "status": "CHARGING",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-26T10:03:26Z",
+     "status_last_updated": "2026-12-26T10:03:26Z",
+     "original_uid": "DE*EBW*E906748*1",
+     "modified_at": "2026-12-26T11:16:53Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "format": "CABLE",
+       "power_type": "DC",
+       "max_voltage": 1000,
+       "max_amperage": 300,
+       "max_electric_power": 300000,
+       "last_updated": "2026-12-26T02:16:43Z",
+       "id": "263136890",
+       "tariff_ids": [
+        "c4cd410a5ac54e63ca78296113fcfb77"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T02:16:43Z"
+      }
+     ]
+    },
+    {
+     "uid": "262351222",
+     "evse_id": "DE*EBW*E906748*2",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-26T02:16:43Z",
+     "status_last_updated": "2026-12-25T17:11:14Z",
+     "original_uid": "DE*EBW*E906748*2",
+     "modified_at": "2026-12-26T11:16:53Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "CHADEMO",
+       "format": "CABLE",
+       "power_type": "DC",
+       "max_voltage": 500,
+       "max_amperage": 100,
+       "max_electric_power": 50000,
+       "last_updated": "2026-12-26T02:16:43Z",
+       "id": "263136889",
+       "tariff_ids": [
+        "c4cd410a5ac54e63ca78296113fcfb77"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T02:16:43Z"
+      }
+     ]
+    },
+    {
+     "uid": "262351224",
+     "evse_id": "DE*EBW*E906748*3",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-26T09:07:04Z",
+     "status_last_updated": "2026-12-26T09:07:04Z",
+     "original_uid": "DE*EBW*E906748*3",
+     "modified_at": "2026-12-26T11:16:53Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "format": "CABLE",
+       "power_type": "DC",
+       "max_voltage": 1000,
+       "max_amperage": 300,
+       "max_electric_power": 300000,
+       "last_updated": "2026-12-26T02:16:43Z",
+       "id": "263136891",
+       "tariff_ids": [
+        "c4cd410a5ac54e63ca78296113fcfb77"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T02:16:43Z"
+      }
+     ]
+    },
+    {
+     "uid": "262351225",
+     "evse_id": "DE*EBW*E906748*4",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-26T02:16:43Z",
+     "status_last_updated": "2026-12-25T17:11:14Z",
+     "original_uid": "DE*EBW*E906748*4",
+     "modified_at": "2026-12-26T11:16:53Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 95,
+       "max_electric_power": 22000,
+       "last_updated": "2026-12-26T02:16:43Z",
+       "id": "263136892",
+       "tariff_ids": [
+        "5edc0bb2d1d124b9bf22508877b170d3"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T02:16:43Z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Ladesäule Heidlerchenstraße",
+   "address": "Heidlerchenstraße 3A",
+   "postal_code": "28777",
+   "city": "Bremen",
+   "country": "DEU",
+   "time_zone": "+01:00",
+   "last_updated": "2026-12-24T19:55:34Z",
+   "has_in_person_support": false,
+   "facilities": [],
+   "facility_description": "",
+   "id": "399484",
+   "publish": true,
+   "original_id": "DE359DE359E002603",
+   "modified_at": "2026-12-26T01:22:33Z",
+   "source": "datex2_e_clearing_net",
+   "official_region_code": "040110000000",
+   "opening_times": {
+    "twentyfourseven": true
+   },
+   "coordinates": {
+    "latitude": 53.192926,
+    "longitude": 8.554878,
+    "lat": 53.192926,
+    "lon": 8.554878
+   },
+   "operator": {
+    "name": "Ladenetz",
+    "emobility_uid": "DE1ES"
+   },
+   "owner": {
+    "name": "swb Vertrieb Bremen GmbH"
+   },
+   "evses": [
+    {
+     "uid": "263052711",
+     "evse_id": "DE359E002603",
+     "status": "REMOVED",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-24T19:55:34Z",
+     "status_last_updated": "2026-12-11T19:55:44Z",
+     "original_uid": "DE359E002603",
+     "modified_at": "2026-12-26T01:22:33Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 62,
+       "max_electric_power": 42780,
+       "last_updated": "2026-12-24T19:55:34Z",
+       "id": "263840998",
+       "tariff_ids": [
+        "e585c47b0ef27507054714cf0ee39b69",
+        "e4dab8fd14f0cd5bedba9ac250e26304"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:22:33Z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "MATTHAEIENERGIE 007_STATION 004",
+   "address": "Sternkamp 14",
+   "postal_code": "26655",
+   "city": "Westerstede",
+   "country": "DEU",
+   "time_zone": "Europe/Berlin",
+   "last_updated": "2026-12-24T19:19:28Z",
+   "has_in_person_support": false,
+   "facilities": [],
+   "facility_description": "",
+   "id": "373913",
+   "publish": true,
+   "original_id": "ChargePoint-DECPIL6870185",
+   "modified_at": "2026-12-26T01:55:33Z",
+   "source": "datex2_ecomovement",
+   "official_region_code": "034510007007",
+   "energy_mix": {
+    "is_green_energy": false,
+    "energy_sources": null,
+    "environ_impact": null,
+    "supplier_name": null,
+    "energy_product_name": null
+   },
+   "coordinates": {
+    "latitude": 53.244866,
+    "longitude": 7.932013,
+    "lat": 53.244866,
+    "lon": 7.932013
+   },
+   "operator": {
+    "name": "ChargePoint"
+   },
+   "owner": {
+    "name": "ChargePoint"
+   },
+   "evses": [
+    {
+     "uid": "262916736",
+     "evse_id": "DECPIE6870145*2",
+     "status": "UNKNOWN",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-24T19:19:28Z",
+     "original_uid": "3674215",
+     "modified_at": "2026-12-26T01:55:33Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "format": "CABLE",
+       "power_type": "DC",
+       "max_voltage": 1000,
+       "max_amperage": 300,
+       "max_electric_power": 300000,
+       "last_updated": "2026-12-24T19:19:28Z",
+       "id": "263704593",
+       "tariff_ids": [
+        "ae06c85f84be9d58e07ab1c99b002837"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:55:33Z"
+      }
+     ]
+    },
+    {
+     "uid": "262916737",
+     "evse_id": "DECPIE6870185*1",
+     "status": "UNKNOWN",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-24T19:19:28Z",
+     "original_uid": "3674285",
+     "modified_at": "2026-12-26T01:55:33Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "format": "CABLE",
+       "power_type": "DC",
+       "max_voltage": 1000,
+       "max_amperage": 300,
+       "max_electric_power": 300000,
+       "last_updated": "2026-12-24T19:19:28Z",
+       "id": "263704594",
+       "tariff_ids": [
+        "ae06c85f84be9d58e07ab1c99b002837"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:55:33Z"
+      }
+     ]
+    },
+    {
+     "uid": "262916738",
+     "evse_id": "DECPIE6870145*1",
+     "status": "UNKNOWN",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-24T19:19:28Z",
+     "original_uid": "3674205",
+     "modified_at": "2026-12-26T01:55:33Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "format": "CABLE",
+       "power_type": "DC",
+       "max_voltage": 1000,
+       "max_amperage": 300,
+       "max_electric_power": 300000,
+       "last_updated": "2026-12-24T19:19:28Z",
+       "id": "263704595",
+       "tariff_ids": [
+        "ae06c85f84be9d58e07ab1c99b002837"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:55:33Z"
+      }
+     ]
+    },
+    {
+     "uid": "262916739",
+     "evse_id": "DECPIE6870165*1",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-24T19:19:28Z",
+     "status_last_updated": "2026-12-21T16:21:59Z",
+     "original_uid": "3674245",
+     "modified_at": "2026-12-26T01:55:33Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2_COMBO",
+       "format": "CABLE",
+       "power_type": "DC",
+       "max_voltage": 1000,
+       "max_amperage": 300,
+       "max_electric_power": 300000,
+       "last_updated": "2026-12-24T19:19:28Z",
+       "id": "263704596",
+       "tariff_ids": [
+        "ae06c85f84be9d58e07ab1c99b002837"
+       ],
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:55:33Z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "004492",
+   "address": "Bahnhofstraße 82",
+   "postal_code": "26197",
+   "city": "Großenkneten",
+   "country": "DEU",
+   "time_zone": "+01:00",
+   "last_updated": "2026-12-26T09:59:37Z",
+   "has_in_person_support": false,
+   "facilities": [],
+   "facility_description": "",
+   "id": "393280",
+   "publish": true,
+   "original_id": "0e2941e7-c231-47a6-a1c2-915bc169aa64",
+   "modified_at": "2026-12-26T10:00:00Z",
+   "source": "datex2_ewe",
+   "official_region_code": "034580007007",
+   "energy_mix": {
+    "is_green_energy": true,
+    "energy_sources": null,
+    "environ_impact": null,
+    "supplier_name": null,
+    "energy_product_name": null
+   },
+   "opening_times": {
+    "twentyfourseven": true
+   },
+   "coordinates": {
+    "latitude": 52.99108,
+    "longitude": 8.28476,
+    "lat": 52.99108,
+    "lon": 8.28476
+   },
+   "operator": {
+    "name": "DE*EWE",
+    "emobility_uid": "DE*EWE"
+   },
+   "evses": [
+    {
+     "uid": "263024803",
+     "evse_id": "DE*EWE*E004492S01*05",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-25T03:34:29Z",
+     "status_last_updated": "2026-12-15T06:28:54Z",
+     "original_uid": "3f745e01-8093-4082-9e5d-7bb5e46c5067",
+     "modified_at": "2026-12-26T10:00:00Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 96,
+       "max_electric_power": 22080,
+       "last_updated": "2026-12-25T03:34:29Z",
+       "id": "263812958",
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:02:20Z"
+      }
+     ]
+    },
+    {
+     "uid": "263024807",
+     "evse_id": "DE*EWE*E004492S01*02",
+     "status": "CHARGING",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-26T09:59:37Z",
+     "status_last_updated": "2026-12-26T09:59:37Z",
+     "original_uid": "b17ec887-e830-405b-9dca-0606712880a0",
+     "modified_at": "2026-12-26T10:00:00Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 95,
+       "max_electric_power": 22000,
+       "last_updated": "2026-12-25T03:34:29Z",
+       "id": "263812962",
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:02:20Z"
+      }
+     ]
+    },
+    {
+     "uid": "263024801",
+     "evse_id": "DE*EWE*E004492S01*07",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-25T03:34:29Z",
+     "status_last_updated": "2026-12-15T06:28:54Z",
+     "original_uid": "8114d512-c38e-4207-81ff-fe454e38b4d9",
+     "modified_at": "2026-12-26T10:00:00Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ]
+    },
+    {
+     "uid": "263024804",
+     "evse_id": "DE*EWE*E004492S01*04",
+     "status": "AVAILABLE",
+     "presence": "PRESENT",
+     "last_updated": "2026-12-25T09:07:53Z",
+     "status_last_updated": "2026-12-25T09:02:40Z",
+     "original_uid": "70b414fb-334c-4ad5-9b19-76f609da23cd",
+     "modified_at": "2026-12-26T10:00:00Z",
+     "capabilities": [
+      "REMOTE_START_STOP_CAPABLE",
+      "RFID_READER"
+     ],
+     "connectors": [
+      {
+       "standard": "IEC_62196_T2",
+       "format": "SOCKET",
+       "power_type": "AC_3_PHASE",
+       "max_voltage": 230,
+       "max_amperage": 96,
+       "max_electric_power": 22080,
+       "last_updated": "2026-12-25T09:07:53Z",
+       "id": "263812959",
+       "original_id": "0",
+       "modified_at": "2026-12-26T01:02:20Z"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "total_count": 5
+}

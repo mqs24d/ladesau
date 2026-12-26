@@ -1,0 +1,82 @@
+package de.ladesau.domain.rules
+
+import de.ladesau.domain.model.ChargePoint
+import de.ladesau.domain.model.ChargingNeed
+import de.ladesau.domain.model.Distance
+import de.ladesau.domain.model.GeoPoint
+import de.ladesau.domain.model.Power
+import de.ladesau.domain.model.SearchArea
+import de.ladesau.domain.model.Station
+import de.ladesau.domain.port.StationSnapshot
+import java.time.Duration
+import java.time.Instant
+
+/** Lage im Umkreis: passende Stationen nach Entfernung, dazu höchstens eine Empfehlung. */
+public data class NearbyOverview(
+    val stations: List<NearbyStation>,
+    val recommendation: Recommendation?,
+    val coveredArea: SearchArea,
+    val takenAt: Instant,
+) {
+    public companion object {
+        /** Auf älteren Stand gründen wir keine Empfehlung mehr. */
+        public val MAX_AGE_FOR_ADVICE: Duration = Duration.ofMinutes(5)
+
+        public fun of(
+            snapshot: StationSnapshot,
+            position: GeoPoint,
+            need: ChargingNeed,
+            now: Instant,
+        ): NearbyOverview {
+            val stations = StationAssembler.assemble(snapshot.stations)
+                .mapNotNull { NearbyStation.of(it, position, need, now) }
+                .sortedBy { it.distance }
+            val isFresh = Duration.between(snapshot.takenAt, now) <= MAX_AGE_FOR_ADVICE
+            return NearbyOverview(
+                stations = stations,
+                recommendation = if (isFresh) recommend(stations) else null,
+                coveredArea = snapshot.coveredArea,
+                takenAt = snapshot.takenAt,
+            )
+        }
+    }
+}
+
+/** Eine Station aus deiner Sicht: Entfernung und nur die für dich passenden Ladepunkte. */
+public data class NearbyStation(
+    val station: Station,
+    val distance: Distance,
+    val points: List<AssessedPoint>,
+) {
+    val availability: Availability = Availability.of(points.map { it.assessment })
+    val maxPower: Power = points.mapNotNull { it.point.maxPower }.max()
+
+    public companion object {
+        /** `null`, wenn die Station keinen passenden Ladepunkt hat. */
+        public fun of(station: Station, position: GeoPoint, need: ChargingNeed, now: Instant): NearbyStation? {
+            val suitable = station.chargePoints.filter(need::isMetBy)
+            if (suitable.isEmpty()) return null
+            return NearbyStation(
+                station = station,
+                distance = position.distanceTo(station.position),
+                points = suitable.map { AssessedPoint(it, it.assess(now)) },
+            )
+        }
+    }
+}
+
+public data class AssessedPoint(val point: ChargePoint, val assessment: PointAssessment)
+
+/** Belegung einer Station, gezählt über passende Ladepunkte. */
+public data class Availability(val free: Int, val occupied: Int, val outOfService: Int, val unclear: Int) {
+    val total: Int get() = free + occupied + outOfService + unclear
+
+    public companion object {
+        public fun of(assessments: List<PointAssessment>): Availability = Availability(
+            free = assessments.count { it is PointAssessment.Free },
+            occupied = assessments.count { it is PointAssessment.Occupied },
+            outOfService = assessments.count { it is PointAssessment.OutOfService },
+            unclear = assessments.count { it is PointAssessment.Unclear },
+        )
+    }
+}
