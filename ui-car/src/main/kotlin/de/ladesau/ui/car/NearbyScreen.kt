@@ -50,17 +50,17 @@ internal class NearbyScreen(
         val position = state.position
         val problem = state.problem
         return when {
-            overview != null && position != null -> stationList(overview, position)
+            overview != null && position != null -> stationList(overview, position, isComplete = !state.isRefreshing)
             problem != null -> problemMessage(problem)
             else -> PlaceListMapTemplate.Builder().setTitle(TITLE).setHeaderAction(Action.APP_ICON).setLoading(true).build()
         }
     }
 
-    private fun stationList(overview: NearbyOverview, position: GeoPoint): Template {
+    private fun stationList(overview: NearbyOverview, position: GeoPoint, isComplete: Boolean): Template {
         val limit = carContext.getCarService(ConstraintManager::class.java)
             .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
         val items = ItemList.Builder().setNoItemsMessage(Wording.nothingFound(overview))
-        val arrangement = order.arrange(overview, position, limit, refreshIsFree())
+        val arrangement = order.arrange(overview, position, limit, refreshIsFree(), isComplete)
         arrangement.rows.forEachIndexed { index, station ->
             val id = station.station.id
             items.addItem(

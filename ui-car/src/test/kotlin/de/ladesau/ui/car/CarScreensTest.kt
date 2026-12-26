@@ -30,6 +30,11 @@ class CarScreensTest {
         station("frei", 0.02, PointState.Free),
     )
 
+    private var register = emptyList<Station>()
+
+    /** Läuft vor jeder Antwort der Quelle, also wenn die vorige Etappe zu sehen ist. */
+    private var beforeAnswer: () -> Unit = {}
+
     private fun station(id: String, north: Double, vararg states: PointState) = Station(
         StationId(id), Operator("EWE Go"), Address(id, "26121", "Oldenburg"), GeoPoint(home.latitude + north, home.longitude),
         states.mapIndexed { i, state ->
@@ -39,9 +44,15 @@ class CarScreensTest {
 
     private val nearby = NearbyStations(
         object : StationSource {
-            override suspend fun stationsIn(area: SearchArea) = StationSnapshot(
-                stations.filter { area.center.distanceTo(it.position) <= area.radius }, area, Instant.now(),
-            )
+            override suspend fun stationsIn(area: SearchArea): StationSnapshot {
+                beforeAnswer()
+                return StationSnapshot(stations.within(area), area, Instant.now())
+            }
+            override suspend fun registeredIn(area: SearchArea): List<Station> {
+                beforeAnswer()
+                return register.within(area)
+            }
+            private fun List<Station>.within(area: SearchArea) = filter { area.center.distanceTo(it.position) <= area.radius }
         },
         object : PositionSource {
             override suspend fun currentPosition() = position
@@ -176,6 +187,72 @@ class CarScreensTest {
         listOf(6.5, 5.5, 4.5, 3.0, 1.0).forEach { driveTo(it); rows(screen) }
         assertEquals(0, kilometre(rows(screen)[0]))
         assertTrue("Hinfahren" in texts(rows(screen)[0])[0])
+    }
+
+    /** Dünn versorgt: eine Station nah, zwei im weiten Umkreis, eine nur im Register; auf der Strecke alle 10 km eine. */
+    private fun thinlySupplied() {
+        fun at(km: Int, state: PointState) = station("km$km", km / KM_PER_DEGREE, state)
+            .let { it.copy(address = it.address.copy(street = "km$km")) }
+        stations = listOf(at(2, PointState.Free)) + (10..100 step 10).map { at(it, PointState.Free) }
+        register = (5..95 step 10).map { at(it, PointState.NotReported) }
+    }
+
+    /** Zeichnet wie Android Auto jede Etappe und merkt sich jeden neuen Listenstand. */
+    private fun recordLists(screen: NearbyScreen): List<List<String>> {
+        val lists = mutableListOf<List<String>>()
+        fun draw() {
+            val list = (screen.onGetTemplate() as PlaceListMapTemplate).itemList ?: return
+            val titles = list.items.map { (it as Row).title.toString() }
+            if (titles != lists.lastOrNull()) lists += titles
+        }
+        beforeAnswer = ::draw
+        lastDraw = ::draw
+        return lists
+    }
+    private var lastDraw: () -> Unit = {}
+
+    @Test fun `Start in Etappen lässt ohne freie Aktualisierung noch eine Sortierung für die Fahrt übrig`() {
+        thinlySupplied()
+        val screen = screen()
+        val lists = recordLists(screen)
+        driveTo(0.0)
+        lastDraw()
+        assertEquals("Die nahe Station steht sofort da", 1, lists.first().size)
+        assertEquals("nah und einmal aufgefüllt", 2, lists.size)
+        assertEquals(listOf("km2", "km10", "km20", "km5", "km15"), lists.last().map { it.substringAfter("· ") })
+
+        for (minute in 1..3) { driveTo(minute * 2.0); lastDraw() }
+        assertEquals("sortiert von allein", 3, lists.size)
+        assertEquals("km10", lists.last().first().substringAfter("· "))
+        for (minute in 4..45) { driveTo(minute * 2.0); lastDraw() }
+        assertEquals("bleibt unter der Schrittgrenze", 3, lists.size)
+        assertEquals("Aktualisieren ↻", texts(rows(screen)[0])[0])
+    }
+
+    @Test fun `mit freier Aktualisierung erscheint jede Etappe sofort`() {
+        thinlySupplied()
+        val lists = recordLists(screen(refreshIsFree = true))
+        driveTo(0.0)
+        lastDraw()
+        assertEquals(listOf(1, 3, 5), lists.map { it.size })
+    }
+
+    @Test fun `Register während der Fahrt ändert weder erste Zeile noch Empfehlung`() {
+        thinlySupplied()
+        val later = register
+        register = emptyList()
+        val screen = screen(refreshIsFree = true)
+        listOf(0.0, 2.0, 4.0, 6.0).forEach { driveTo(it); rows(screen) }
+        val before = rows(screen)
+        register = later
+        driveTo(6.0)
+        val after = rows(screen)
+        assertTrue("Register kommt dazu", after.size > before.size)
+        assertEquals("km10", after[0].title.toString().substringAfter("· "))
+        assertEquals(before[0].title.toString(), after[0].title.toString())
+        assertEquals(texts(before[0]), texts(after[0]))
+        // km 5 ist noch keinen Kilometer entfernt. Unbekanntes vor dir steht hinter Bekanntem vor dir, aber vor allem, was schon hinter dir liegt.
+        assertEquals(listOf(10, 20, 5, 15, 25, 2), after.map(::kilometre))
     }
 
     private companion object {
