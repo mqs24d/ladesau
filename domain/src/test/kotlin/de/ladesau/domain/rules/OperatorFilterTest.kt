@@ -24,7 +24,7 @@ class OperatorFilterTest {
     )
 
     private fun overview(filter: OperatorFilter) =
-        NearbyOverview.of(StationSnapshot(stations, SearchArea(home, Distance(20_000.0)), now), home, ChargingNeed.DEFAULT, now, filter)
+        NearbyOverview.of(StationSnapshot(stations, SearchArea(home, Distance(20_000.0)), now), home, Preferences(operatorFilter = filter), now)
 
     private fun NearbyOverview.ids() = stations.map { it.station.id.value }
 

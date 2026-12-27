@@ -18,7 +18,7 @@ import de.ladesau.presentation.NearbyStationsProvider
 import kotlinx.coroutines.launch
 
 /** Einstieg für Android Auto. */
-class LadesauCarService : CarAppService() {
+public class LadesauCarService : CarAppService() {
     override fun createHostValidator(): HostValidator =
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             HostValidator.ALLOW_ALL_HOSTS_VALIDATOR

@@ -3,6 +3,7 @@ package de.ladesau.presentation
 import de.ladesau.domain.model.*
 import de.ladesau.domain.port.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -52,17 +53,20 @@ class NearbyStationsTest {
             return registered
         }
     }
-    private var savedFilter = OperatorFilter.ALL
-    private val filterStore = object : OperatorFilterStore {
-        override suspend fun load() = savedFilter
-        override fun save(filter: OperatorFilter) { savedFilter = filter }
+    private var saved = Preferences()
+    private val preferences = MyPreferences(object : PreferencesStore {
+        override suspend fun load() = saved
+        override fun save(preferences: Preferences) { saved = preferences }
+    })
+    private val nearby = NearbyStations(source, { position }.let { get -> object : PositionSource { override suspend fun currentPosition() = get() } }, preferences, clock)
+
+    /** Ändert die Auswahl. Neu bewertet wird ohne neuen Abruf, denn der letzte Versuch ist gerade erst her. */
+    private suspend fun choose(change: Preferences.() -> Preferences) {
+        preferences.change(change)
+        val before = calls
+        nearby.refresh()
+        assertEquals("kein neuer Abruf", before, calls)
     }
-    private var savedPreferred = PreferredOperators.NONE
-    private val preferredStore = object : PreferredOperatorsStore {
-        override suspend fun load() = savedPreferred
-        override fun save(preferred: PreferredOperators) { savedPreferred = preferred }
-    }
-    private val nearby = NearbyStations(source, { position }.let { get -> object : PositionSource { override suspend fun currentPosition() = get() } }, filterStore, preferredStore, clock)
 
     @Test fun `zwei Oberflächen lösen nur einen Abruf aus`() = runTest {
         nearby.refresh()
@@ -99,7 +103,7 @@ class NearbyStationsTest {
         nearby.refresh()
         assertNull(nearby.state.value.overview!!.recommendation)
         val before = calls
-        nearby.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power(0)))
+        choose { copy(need = ChargingNeed.DEFAULT.copy(minPower = Power(0))) }
         assertNotNull(nearby.state.value.overview!!.recommendation)
         assertEquals(before, calls)
     }
@@ -162,7 +166,7 @@ class NearbyStationsTest {
     }
 
     @Test fun `gespeicherter Betreiberfilter gilt ab der ersten Liste`() = runTest {
-        savedFilter = OperatorFilter(setOf("EnBW"))
+        saved = Preferences(operatorFilter = OperatorFilter(setOf("EnBW")))
         nearby.refresh()
         val overview = nearby.state.value.overview!!
         assertTrue(overview.stations.isEmpty())
@@ -172,13 +176,13 @@ class NearbyStationsTest {
     @Test fun `Betreiberfilter wirkt ohne neuen Abruf, bleibt gespeichert und übersteht den nächsten`() = runTest {
         nearby.refresh()
         val before = calls
-        nearby.changeOperatorFilter(OperatorFilter(setOf("EnBW")))
+        choose { copy(operatorFilter = OperatorFilter(setOf("EnBW"))) }
         assertTrue(nearby.state.value.overview!!.stations.isEmpty())
         assertEquals(before, calls)
-        assertEquals(setOf("EnBW"), savedFilter.names)
+        assertEquals(setOf("EnBW"), saved.operatorFilter.names)
         nearby.refresh(force = true)
         assertTrue(nearby.state.value.overview!!.stations.isEmpty())
-        nearby.changeOperatorFilter(OperatorFilter.ALL)
+        choose { copy(operatorFilter = OperatorFilter.ALL) }
         assertEquals(1, nearby.state.value.overview!!.stations.size)
     }
 
@@ -190,13 +194,13 @@ class NearbyStationsTest {
                 chargePoints = pfalzwerke.chargePoints.map { it.copy(status = StatusReport(PointState.Free, since)) },
             ),
         )
-        nearby.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power(0)))
+        preferences.change { copy(need = ChargingNeed.DEFAULT.copy(minPower = Power(0))) }
     }
     private fun recommended() = nearby.state.value.overview!!.recommendation?.station?.station?.id?.value
 
     @Test fun `gespeicherte bevorzugte Betreiber gelten nach einem Neustart`() = runTest {
         freeAtBoth()
-        savedPreferred = PreferredOperators(setOf("Muster"))
+        saved = Preferences(preferredOperators = PreferredOperators(setOf("Muster")))
         nearby.refresh()
         assertEquals("R", recommended())
         assertEquals(listOf("1", "R"), shown())
@@ -207,10 +211,10 @@ class NearbyStationsTest {
         nearby.refresh()
         assertEquals("1", recommended())
         val before = calls
-        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        choose { copy(preferredOperators = PreferredOperators(setOf("Muster"))) }
         assertEquals("R", recommended())
         assertEquals(before, calls)
-        assertEquals(setOf("Muster"), savedPreferred.names)
+        assertEquals(setOf("Muster"), saved.preferredOperators.names)
         nearby.refresh(force = true)
         assertEquals("R", recommended())
     }
@@ -221,7 +225,7 @@ class NearbyStationsTest {
         gate = CompletableDeferred()
         val running = launch { nearby.refresh(force = true) }
         testScheduler.runCurrent()
-        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        preferences.change { copy(preferredOperators = PreferredOperators(setOf("Muster"))) }
         gate!!.complete(Unit)
         running.join()
         assertEquals("R", recommended())
@@ -232,15 +236,15 @@ class NearbyStationsTest {
         gate = CompletableDeferred()
         val running = launch { nearby.refresh(force = true) }
         testScheduler.runCurrent()
-        nearby.changeOperatorFilter(OperatorFilter(setOf("EnBW")))
+        preferences.change { copy(operatorFilter = OperatorFilter(setOf("EnBW"))) }
         gate!!.complete(Unit)
         running.join()
         assertTrue(nearby.state.value.overview!!.stations.isEmpty())
-        assertEquals(setOf("EnBW"), nearby.state.value.operatorFilter.names)
+        assertEquals(setOf("EnBW"), nearby.state.value.overview!!.preferences.operatorFilter.names)
     }
 
     @Test fun `nach einer Pause fällt die alte Empfehlung weg, bevor neue Daten da sind`() = runTest {
-        nearby.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power(0)))
+        preferences.change { copy(need = ChargingNeed.DEFAULT.copy(minPower = Power(0))) }
         nearby.refresh()
         assertNotNull(nearby.state.value.overview!!.recommendation)
         now = now.plusSeconds(3_600)
@@ -256,5 +260,15 @@ class NearbyStationsTest {
         waiting.complete(Unit)
         refreshing.join()
         assertNotNull(nearby.state.value.overview!!.recommendation)
+    }
+
+    @Test fun `solange eine Oberfläche zu sehen ist, wirkt eine neue Auswahl von selbst`() = runTest {
+        val visible = launch { nearby.keepFresh() }
+        nearby.state.first { it.overview != null && !it.isRefreshing }
+        val before = calls
+        preferences.change { copy(operatorFilter = OperatorFilter(setOf("EnBW"))) }
+        nearby.state.first { it.overview!!.stations.isEmpty() }
+        assertEquals(before, calls)
+        visible.cancel()
     }
 }

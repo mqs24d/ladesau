@@ -28,8 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.GeoPoint
+import de.ladesau.domain.model.Preferences
 import de.ladesau.domain.model.StationId
 import de.ladesau.domain.rules.NearbyStation
 import de.ladesau.presentation.SearchState
@@ -70,17 +70,10 @@ internal fun mapContent(state: SearchState, highlighted: NearbyStation? = null):
 @Composable
 internal fun NearbyMapPage(
     search: SearchState,
+    preferences: Preferences,
     camera: MapCamera?,
     onCamera: (MapCamera) -> Unit,
-    onSearchAt: (GeoPoint) -> Unit,
-    onBackToMe: () -> Unit,
-    onOpen: (StationId) -> Unit,
-    onNeed: (ChargingNeed) -> Unit,
-    onRefresh: () -> Unit,
-    onAskForLocation: () -> Unit,
-    onView: (NearbyView) -> Unit,
-    onOperators: () -> Unit,
-    onSettings: () -> Unit,
+    actions: NearbyActions,
 ) {
     val state = search.nearby
     val content = remember(state.overview, search.place, search.ownPosition) { mapContent(search) }
@@ -88,15 +81,15 @@ internal fun NearbyMapPage(
         Column(Modifier.fillMaxSize().padding(insets)) {
             val overview = state.overview
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Header(state, NearbyView.MAP, onView, onNeed, onOperators, onRefresh, onSettings)
-                state.problem?.let { ProblemCard(it, onAskForLocation) }
+                Header(state, preferences, NearbyView.MAP, actions)
+                state.problem?.let { ProblemCard(it, actions::askForLocation) }
                 if (overview?.stations?.isEmpty() == true) Text(Wording.nothingFound(overview))
                 if (content == null && state.problem == null) CircularProgressIndicator(Modifier.padding(16.dp))
             }
             if (content != null) {
                 Box(Modifier.fillMaxWidth().weight(1f)) {
-                    NearbyMap(search, content, camera, onCamera, onBackToMe, onOpen, Modifier.matchParentSize())
-                    SearchHereButton(search, camera, onSearchAt, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                    NearbyMap(search, content, camera, onCamera, actions, Modifier.matchParentSize())
+                    SearchHereButton(search, camera, actions::searchAt, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
                 }
             }
         }
@@ -124,11 +117,10 @@ private fun NearbyMap(
     content: MapContent,
     camera: MapCamera?,
     onCamera: (MapCamera) -> Unit,
-    onBackToMe: () -> Unit,
-    onOpen: (StationId) -> Unit,
+    actions: NearbyActions,
     modifier: Modifier = Modifier,
 ) {
-    val map = rememberStationMap(content, camera, onCamera, onOpen)
+    val map = rememberStationMap(content, camera, onCamera, actions::open)
     val hasStations = content.markers.isNotEmpty()
     var framedPlace by remember { mutableStateOf(search.place) }
     var isFramePending by remember { mutableStateOf(search.place != null && !hasStations) }
@@ -146,7 +138,7 @@ private fun NearbyMap(
     Box(modifier) {
         MapSurface(map, content, Modifier.matchParentSize())
         FilledTonalButton(
-            onClick = { if (search.place != null) onBackToMe() else map.frame(content.focus) },
+            onClick = { if (search.place != null) actions.backToMe() else map.frame(content.focus) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 32.dp),
         ) { Text(Wording.AROUND_ME) }
     }

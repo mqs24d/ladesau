@@ -72,7 +72,7 @@ class OcpdbDeliveriesTest {
     private suspend fun look() = source.stationsIn(area)
     private fun StationSnapshot.status(evse: String) =
         stations.flatMap { it.chargePoints }.single { it.id == EvseId.of(evse) }.status
-    private fun StationSnapshot.overview() = NearbyOverview.of(this, here, ChargingNeed.DEFAULT, now)
+    private fun StationSnapshot.overview() = NearbyOverview.of(this, here, Preferences(), now)
 
     private val unknown = StatusReport(PointState.NotReported, null)
 

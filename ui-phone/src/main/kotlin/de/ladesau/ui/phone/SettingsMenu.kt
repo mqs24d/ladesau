@@ -21,14 +21,14 @@ import androidx.compose.ui.unit.dp
 import de.ladesau.domain.model.PreferredOperators
 import de.ladesau.presentation.MyTariffsState
 import de.ladesau.presentation.Wording
+import de.ladesau.ui.phone.PageTrail.Menu
 
 /** Einstellungsmenü: der feste Ort für alles, was gespeichert bleibt. Jede Zeile nennt, was gerade gewählt ist. */
 @Composable
 internal fun SettingsMenu(
     tariffs: MyTariffsState,
     preferred: PreferredOperators,
-    onTariffs: () -> Unit,
-    onPreferredOperators: () -> Unit,
+    onOpen: (Menu) -> Unit,
     onBack: () -> Unit,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
@@ -42,8 +42,8 @@ internal fun SettingsMenu(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            item { SettingsRow("Meine Tarife", Wording.chosenTariffs(tariffs), onTariffs) }
-            item { SettingsRow("Bevorzugte Betreiber", Wording.preferredOperators(preferred), onPreferredOperators) }
+            item { SettingsRow("Meine Tarife", Wording.chosenTariffs(tariffs)) { onOpen(Menu.TARIFFS) } }
+            item { SettingsRow("Bevorzugte Betreiber", Wording.preferredOperators(preferred)) { onOpen(Menu.PREFERRED_OPERATORS) } }
         }
     }
 }

@@ -44,6 +44,7 @@ Operator                Station                   ChargePoint             Connec
 | Lage im Umkreis | `NearbyOverview` | alle Stationen in der Nähe und höchstens eine Empfehlung |
 | Suchort | `SearchState.place` | Stelle, die du auf der Karte wählst, um dort statt um dich herum zu suchen. Entfernungen und Empfehlung gelten dann ab dort. |
 | hervorgehobene Station | `StationMarker.isHighlighted` | Die Station, um die es auf der Karte gerade geht: am Handy die, die du dir aus den Details zeigen lässt, im Auto die mit den geöffneten Details. Hat nichts mit der Empfehlung zu tun. |
+| Deine Auswahl | `Preferences` | Ladebedarf, Betreiberfilter und bevorzugte Betreiber zusammen. Tarife gehören nicht dazu, sie ändern an den Stationen nichts. |
 | Betreiberfilter | `OperatorFilter` | Nur Stationen dieser Betreiber willst du sehen. Eine Vorliebe, deshalb getrennt vom Ladebedarf, der beschreibt, was ein Ladepunkt können muss. |
 | Bevorzugte Betreiber | `PreferredOperators` | Ist bei ihnen etwas frei, werden sie zuerst empfohlen. Anders als der Betreiberfilter blenden sie niemanden aus. |
 | Ladesau 🐷 | `PointAssessment.Occupied.Overstay` | Belegung an einem Schnelllader, die deutlich länger dauert, als das Laden dort brauchen sollte. Gemeint ist die Belegung, nicht die Person. „Overstay" ist das übliche englische Wort für zu langes Stehen an der Säule. |
@@ -81,15 +82,14 @@ Operator                Station                   ChargePoint             Connec
                     ┌───────── app ─────────┐          steckt alles zusammen
                     ▼           ▼           ▼
                 ui-phone     ui-car    source-ocpdb    austauschbar
-                    └─────┬─────┘      source-tariffs
-                          ▼                 │
-                       ui-map               │          gemeinsame Karte
-                          │                 │
-                          ▼                 │
-                    presentation            │          gemeinsamer Zustand, Wortlaut
-                          └───────┬─────────┘
-                                  ▼
-                               domain                  Begriffe, Regeln, Anschlüsse
+                    │           │      source-tariffs
+                    └─────┬─────┘           │
+                   ┌──────┴──────┐          │
+                   ▼             ▼          │
+                ui-map     presentation     │          Karte │ gemeinsamer Zustand, Wortlaut
+                   └──────┬──────┴──────────┘
+                          ▼
+                       domain                          Begriffe, Regeln, Anschlüsse
 ```
 
 | Baustein | Aufgabe | Kennt | Android? |
@@ -97,18 +97,18 @@ Operator                Station                   ChargePoint             Connec
 | `domain` | Begriffe (`model`), Regeln (`rules`), Anschlüsse nach außen (`port`) | nichts | nein |
 | `source-ocpdb` | holt OCPDB-Daten und übersetzt sie in unsere Begriffe | `domain` | nein |
 | `source-tariffs` | liest die mitgelieferte Tarifliste (`tariffs.json`) | `domain` | nein |
-| `presentation` | hält die Lage um dich herum und am Suchort, den Betreiberfilter, die bevorzugten Betreiber und deine Tarifauswahl, enthält alle gemeinsamen Formulierungen | `domain` | nein |
-| `ui-map` | Karte mit Markierungen, eigenem Standort und Quellenangabe; einziger Ort, der MapLibre und den Kartenanbieter kennt | `presentation` | ja |
+| `presentation` | hält die Lage um dich herum und am Suchort, deine Auswahl und deine Tarife, enthält alle gemeinsamen Formulierungen | `domain` | nein |
+| `ui-map` | Karte mit Markierungen, eigenem Standort und Quellenangabe; einziger Ort, der MapLibre und den Kartenanbieter kennt | `domain` | ja |
 | `ui-phone` | Handy-Oberfläche mit Compose | `presentation`, `ui-map` | ja |
 | `ui-car` | Android-Auto-Oberfläche | `presentation`, `ui-map` | ja |
-| `app` | verbindet die Bausteine, liefert den Standort, speichert Tarifauswahl, Betreiberfilter und bevorzugte Betreiber | alle | ja |
+| `app` | verbindet die Bausteine, liefert den Standort, speichert deine Auswahl und deine Tarife | alle | ja |
 
-**Die Noppen** sind `StationSource`, `PositionSource`, `TariffSource`, `TariffChoiceStore`, `OperatorFilterStore` und `PreferredOperatorsStore`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
+**Die Noppen** sind `StationSource`, `PositionSource`, `TariffSource`, `TariffChoiceStore` und `PreferencesStore`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
 
 ### Regeln
 
 1. Pfeile zeigen nur nach unten. Gradle erzwingt das: Was nicht als Abhängigkeit eingetragen ist, lässt sich nicht benutzen.
-2. Bausteine auf gleicher Höhe kennen sich nicht. Handy und Auto teilen nur `presentation` und `ui-map`.
+2. Bausteine auf gleicher Höhe kennen sich nicht. Handy und Auto teilen nur `presentation` und `ui-map`. Was ein Baustein nach außen zeigt, ist ausdrücklich `public` (`explicitApi`), alles andere `internal`.
 3. OCPDB-Wörter wie `OUTOFORDER` kommen außerhalb von `source-ocpdb` nicht vor.
 4. Oberflächen rechnen und urteilen nicht, sie zeigen nur an.
 5. Ein neuer Baustein entsteht erst, wenn er gebraucht wird, nicht auf Vorrat.
@@ -119,6 +119,8 @@ Operator                Station                   ChargePoint             Connec
 |---|---|
 | Tarifliste nachladen | in `source-tariffs`; `TariffListReader` liest den Text, egal woher er kommt |
 | Warteprognose | Regel in `domain`, neuer Anschluss für die Statistikdatei, neuer Baustein `source-statistics` |
+| Weitere Einstellung für Stationen | Feld in `Preferences`, gespeichert im `PreferencesStore`, wirken lassen in `NearbyOverview` |
+| Weitere Seite am Handy | `PageTrail` |
 | Empfehlung „Warten" | weitere Art von `Recommendation` in `domain` |
 | Weitere Datenquelle | neuer Baustein neben `source-ocpdb` |
 | Anderer Kartenanbieter | `BaseMap` in `ui-map` |
@@ -126,7 +128,8 @@ Operator                Station                   ChargePoint             Connec
 ## 3. Festlegungen
 
 - **Eine gemeinsame Instanz** von `NearbyStations` für Handy und Auto: gleicher Stand, keine doppelten Abrufe. Abgerufen wird höchstens alle 45 Sekunden, außer du aktualisierst selbst.
-- **Suche an anderer Stelle:** Gibt es nur am Handy (`StationSearch`). Der Suchort bekommt eine eigene Instanz von `NearbyStations` und eine eigene Quelle, das Auto zeigt deshalb weiter deine Umgebung. Leistung, Betreiberfilter und bevorzugte Betreiber gelten für beide. Aktuell gehalten wird am Handy nur, was gerade zu sehen ist. „Hier suchen" erscheint, wenn du die Karte selbst verschoben hast und ihre Mitte um mehr als ein Viertel des geladenen Umkreises vom Suchort oder von dir entfernt ist. „Mein Umkreis", „Zurück" und ein frischer Start der App führen wieder zu dir.
+- **Eine gemeinsame Auswahl:** `MyPreferences` ist die einzige Stelle, die deine Auswahl hält und ändert. `NearbyStations` liest sie nur und bewertet neu, sobald sie sich ändert, abseits des Haupt-Threads und ohne neuen Abruf. Welche Auswahl in einer Lage steckt, sagt `NearbyOverview.preferences`.
+- **Suche an anderer Stelle:** Gibt es nur am Handy (`StationSearch`). Der Suchort bekommt eine eigene Instanz von `NearbyStations` und eine eigene Quelle, das Auto zeigt deshalb weiter deine Umgebung. Deine Auswahl gilt für beide. Aktuell gehalten wird am Handy nur, was gerade zu sehen ist. „Hier suchen" erscheint, wenn du die Karte selbst verschoben hast und ihre Mitte um mehr als ein Viertel des geladenen Umkreises vom Suchort oder von dir entfernt ist. „Mein Umkreis", „Zurück" und ein frischer Start der App führen wieder zu dir.
 - **Erst nah, dann weit:** Beim ersten Abruf kommt zuerst der Umkreis von 5 km, danach bis zu 20 km. So steht schnell etwas auf dem Autodisplay.
 - **Laden und nachtragen:** OCPDB braucht für einen ganzen Umkreis Sekunden, für Änderungen Bruchteile. `source-ocpdb` lädt deshalb einmal vollständig und fragt danach nur Änderungen ab. Neu geladen wird nach einem Ortswechsel und spätestens nach 15 Minuten.
 - **Register ergänzt, stört nie:** Das Ladesäulenregister wird erst geladen, wenn die Live-Liste schon steht, und bleibt bis zu 24 Stunden im Arbeitsspeicher. Neu geladen wird nach einem Ortswechsel, nach einem Fehlschlag frühestens nach fünf Minuten. Ein Ausfall ist kein Problem, das die Oberfläche meldet.
@@ -152,7 +155,7 @@ Operator                Station                   ChargePoint             Connec
 - **Tarifauswahl:** gibt es nur am Handy, vorausgewählt ist nichts. Sie liegt in den Einstellungen der App und ist von Sicherung und Geräteübertragung ausgenommen.
 - **Betreiberfilter:** Ohne Auswahl sind alle zu sehen, sonst nur die gewählten, in Liste, Karte, Empfehlung und Auto. Ändern lässt er sich nur am Handy, gespeichert wird er wie die Tarifauswahl. Verglichen wird der angezeigte Kurzname (`Operator.shortName`) ohne Groß- und Kleinschreibung. Führen Quellen denselben Betreiber unter verschiedenen Namen, stehen beide zur Wahl.
 - **Bevorzugte Betreiber:** Empfohlen wird die nächste freie Station eines bevorzugten Betreibers, wenn sie höchstens 5 km weiter entfernt ist als die nächste freie überhaupt (`Recommendation.MAX_DETOUR`, Luftlinie, genau 5 km zählt noch), sonst die nächste freie. Die übrige Reihenfolge bleibt nach Entfernung. Im Auto gilt dieselbe Regel, für die erste Zeile aber nur unter den Stationen, die noch vor dir liegen (`NearbyOverview.recommendationAmong`). So kennt `PinnedOrder` nur die Fahrtrichtung, die Vorliebe bleibt in `domain`. Gewählt, verglichen und gespeichert wird wie beim Betreiberfilter.
-- **Einstellungsmenü:** Der feste Ort am Handy für Tarife und bevorzugte Betreiber, erreichbar über den Knopf oben in Liste und Karte. Der Betreiberfilter bleibt als schneller Filter über der Liste. „Tarife wählen, um Preise zu sehen" steht in Liste und Details nur, solange kein Tarif gewählt ist. Die Leistungsstufe wird nicht gespeichert.
+- **Einstellungsmenü:** Der feste Ort am Handy für Tarife und bevorzugte Betreiber, erreichbar über den Knopf oben in Liste und Karte. Der Betreiberfilter bleibt als schneller Filter über der Liste. „Tarife wählen, um Preise zu sehen" steht in Liste und Details nur, solange kein Tarif gewählt ist. Die Leistungsstufe wird nicht gespeichert. Alle Seiten am Handy außer Liste und Karte liegen auf einem gemeinsamen Weg (`PageTrail`), „Zurück" führt immer zur vorigen.
 - **Verschiedene Ladepunkte:** Ergeben die passenden Ladepunkte einer Station nicht denselben Vergleich, steht in der Liste „Preis je nach Ladepunkt" und in den Details der Preis an jedem Punkt. Im Auto gilt das, solange alle Punkte einzeln Platz haben.
 - **Preis in der Liste im Auto:** Er steht in der zweiten Textzeile, nie im Titel. Gekürzt wird immer hinten, deshalb steht alles Einschränkende vor der Zahl: „bis 0,89 €" bei einer Spanne, „evtl." bei „falls Partner" oder „evtl. veraltet", der Grund folgt dahinter. Ein sicherer Preis steht vor der Leistung und übersteht so das Kürzen. Trägt die Zeile eine Belegungsdauer oder den Status, kommt der Preis zuletzt.
 - **Preis im Detail im Auto:** Er bekommt eine eigene Zeile, solange dafür kein Ladepunkt weichen muss, sonst steht er unter jedem Punkt.
@@ -161,7 +164,7 @@ Operator                Station                   ChargePoint             Connec
 - **Status hat eine Form:** frei = voller Kreis, belegt = Quadrat, außer Betrieb = Raute, unbekannt = hohler, gestrichelter Kreis (`MarkerStatus`). Farbe kommt nur dazu.
 - **Ausschnitt der Karte:** Von selbst zeigt sie dich oder den Suchort, die Empfehlung und insgesamt höchstens fünf Stationen (`focusOn`). Mehr lägen in dichten Gegenden übereinander. Geladen wird die Karte erst, wenn dieser Ausschnitt feststeht, bis dahin steht ein leerer Grund.
 - **Eine Station auf der Karte zeigen:** Die Station steht in der Mitte und trägt einen gelben Hof, unabhängig von Status und Empfehlung (`highlighting`).
-- **Station auf der Karte am Handy:** aus den Details über „Auf der Karte zeigen" (`StationOnMapPage`). Filter und „Hier suchen" fehlen dort, und der Ausschnitt gehört nur zu dieser Ansicht: Die Karte aller Stationen bleibt, wie du sie verlassen hast. Fällt die Station aus den Daten, bleibt sie dort und in den Details mit unbekanntem Status stehen (`rememberStation`). „Zurück" geht den Weg über Details und Karten Schritt für Schritt rückwärts (`StationTrail`), die Liste steht danach an der alten Stelle.
+- **Station auf der Karte am Handy:** aus den Details über „Auf der Karte zeigen" (`StationOnMapPage`). Filter und „Hier suchen" fehlen dort, und der Ausschnitt gehört nur zu dieser Ansicht: Die Karte aller Stationen bleibt, wie du sie verlassen hast. Fällt die Station aus den Daten, bleibt sie dort und in den Details mit unbekanntem Status stehen (`rememberStation`). „Zurück" geht den Weg über Details und Karten Schritt für Schritt rückwärts (`PageTrail`), die Liste steht danach an der alten Stelle.
 - **Station auf der Karte im Auto:** Ab Car-API 7 stehen die Details neben unserer Karte, die Station ist dort sofort hervorgehoben. Eine eigene Schaltfläche mit eigenem Bildschirm wäre ein Schritt mehr, und nach Meldung, Liste, zwei Umsortierungen und Details ist keiner übrig. Neben der Karte ist wenig Platz: Dauer der Ladesau, Vorbehalt und Preis stehen deshalb vorn im Text (`StationScreen.rows`). Mit Googles Listenkarte bleiben die Details ohne Karte.
 - **Karte im Auto ab Car-API 7:** `MapWithContentTemplate` mit unserer Karte neben der Liste. Ältere Versionen zeigen Googles Listenkarte (`PlaceListMapTemplate`) mit denselben Zeilen.
 - **Karte ohne Netz:** Lädt der Kartenstil nicht binnen fünf Sekunden, stehen die Markierungen auf leerem Grund. Der nächste neue Datenstand löst einen neuen Versuch aus.
