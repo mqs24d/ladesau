@@ -37,6 +37,18 @@ public object Wording {
     public fun title(station: Station): String =
         listOf(station.operator.shortName, station.address.street).filter(String::isNotBlank).joinToString(" · ")
 
+    /**
+     * Derselbe Titel in immer kürzeren Fassungen, die längste zuerst. Betreiber und Straße bleiben in jeder
+     * erkennbar, denn zwei Stationen desselben Betreibers unterscheidet nur die Straße.
+     */
+    public fun titles(station: Station): List<String> {
+        val street = station.address.street.replace("straße", "str.").replace("Straße", "Str.").replace("Platz", "Pl.").replace("platz", "pl.")
+        val operator = station.operator.shortName
+        val firstWord = operator.split(' ', '-').first().takeIf { it.length >= MIN_OPERATOR_LETTERS } ?: operator
+        val shorter = listOf(operator, firstWord).map { listOf(it, street).filter(String::isNotBlank).joinToString(" · ") }
+        return (listOf(title(station)) + shorter).distinct()
+    }
+
     public fun town(station: Station): String =
         "${station.address.postalCode} ${station.address.city}".trim()
 
@@ -246,6 +258,8 @@ public object Wording {
 
     public const val TARIFF_LIST_BROKEN: String = "Die Tarifliste ist nicht lesbar. Stationen und Status siehst du trotzdem, nur ohne Preise."
     public const val PRICES_WITHOUT_GUARANTEE: String = "Preise ohne Gewähr. Verbindlich ist die App des Anbieters."
+    /** Kürzere erste Wörter wie „EWE" oder „Die" sagen allein zu wenig. */
+    private const val MIN_OPERATOR_LETTERS = 4
     private const val NOTHING_CHOSEN = "Keine gewählt"
     private const val PRICE_UNKNOWN = "Preis unbekannt"
     private const val PRICE_VARIES = "Preis je nach Ladepunkt"

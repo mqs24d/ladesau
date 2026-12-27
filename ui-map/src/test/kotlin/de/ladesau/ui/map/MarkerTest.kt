@@ -47,6 +47,15 @@ class MarkerTest {
         }
     }
 
+    @Test fun `mit Nummer, also im Auto, sind Markierungen groß genug für den Blick während der Fahrt`() {
+        val density = context.resources.displayMetrics.density
+        for (status in MarkerStatus.entries) {
+            // Die Nummer ist halb so hoch wie die Form: 48 dp ergeben 24 dp Schrift.
+            assertTrue("$status", MarkerIcon.pin(context, marker(status, 1)).width >= 48 * density)
+            assertEquals("ohne Nummer wie bisher", (32 * density).toInt(), MarkerIcon.pin(context, marker(status)).width)
+        }
+    }
+
     @Test fun `das Schwein ändert Bild und Bildnamen, aber weder Ort der Spitze noch Nummer`() {
         val plain = marker(MarkerStatus.OCCUPIED, 3)
         val pig = plain.copy(hasOverstay = true)

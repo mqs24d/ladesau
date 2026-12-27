@@ -163,6 +163,9 @@ Operator                Station                   ChargePoint             Connec
 - **Karte zeigt die Liste:** Beide Karten bekommen einen `MapContent` aus derselben Lage wie die Liste und holen selbst keine Stationen. Im Auto tragen Zeile und Markierung dieselbe Nummer. Der eigene Standort ist der, auf den sich die Entfernungen beziehen, er springt also mit jedem Abruf weiter.
 - **Farben am Handy:** `Theme.kt` setzt jede Farbrolle selbst, `ThemeTest` prüft die Kontraste. Dynamische Farben nutzen wir bewusst nicht, damit Frei und Belegt überall gleich aussehen. Das Startfenster (`themes.xml`) hat denselben Grund.
 - **Vorlesen (TalkBack):** Jede Seite hat eine ausgezeichnete Überschrift (`Title`). Markierungen auf der Karte sind gezeichnet und nicht vorlesbar, deshalb öffnen Aktionen der Karte die wichtigsten Stationen.
+- **Liste und Karte nebeneinander:** Ab 600 dp Breite zeigt das Handy beide (`NearbyPage`), sonst wird umgeschaltet. Andere Seiten bleiben höchstens 640 dp breit.
+- **Lange Stationsnamen im Auto:** Jeder Titel geht in mehreren Längen an Android Auto (`Wording.titles`), das die längste passende nimmt. Alle hängen nur von der Station ab.
+- **Größe der Markierungen:** Mit Nummer, also im Auto, 48 dp mit 24 dp Schrift, sonst 32 dp.
 - **Status hat eine Form:** frei = voller Kreis, belegt = Quadrat, außer Betrieb = Raute, unbekannt = hohler, gestrichelter Kreis (`MarkerStatus`). Farbe kommt nur dazu.
 - **Ausschnitt der Karte:** Von selbst zeigt sie dich oder den Suchort, die Empfehlung und insgesamt höchstens fünf Stationen (`focusOn`). Mehr lägen in dichten Gegenden übereinander. Geladen wird die Karte erst, wenn dieser Ausschnitt feststeht, bis dahin steht ein leerer Grund.
 - **Eine Station auf der Karte zeigen:** Die Station steht in der Mitte und trägt einen gelben Hof, unabhängig von Status und Empfehlung (`highlighting`).

@@ -150,7 +150,7 @@ internal class NearbyScreen(
         val overstay = station.longestOverstay.takeIf { line.isCurrent }
         // Eine Zeile fasst neben der Karte nur rund 17 Zeichen. Während der Fahrt wird jeder Text nach einer Zeile gekürzt.
         val row = Row.Builder()
-            .setTitle(Wording.title(station.station))
+            .setTitle(carContext.titleOf(station.station))
             .addText(overstay?.let(Wording::overstayShort) ?: line.status)
             .addText(details(line, hasOverstay = overstay != null))
             .setBrowsable(true)

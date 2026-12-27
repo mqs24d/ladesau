@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +20,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -40,6 +38,7 @@ import de.ladesau.domain.rules.NearbyStation
 import de.ladesau.presentation.MyTariffsState
 import de.ladesau.presentation.NearbyState
 import de.ladesau.presentation.Problem
+import de.ladesau.presentation.SearchState
 import de.ladesau.presentation.Wording
 import de.ladesau.ui.phone.PageTrail.Menu
 
@@ -49,35 +48,32 @@ private val POWER_CHOICES = listOf(
     "ab 150 kW" to Power.kilowatts(150),
 )
 
+/** @param hasSwitch ob es zur Karte umzuschalten gilt, weil sie nicht daneben steht */
 @Composable
 internal fun NearbyList(
-    state: NearbyState,
+    search: SearchState,
     preferences: Preferences,
-    isElsewhere: Boolean,
     tariffs: MyTariffsState,
+    hasSwitch: Boolean,
     actions: NearbyActions,
+    modifier: Modifier,
 ) {
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(insets),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item { Header(state, preferences, NearbyView.LIST, actions) }
-            if (isElsewhere) item { ElsewhereNote(actions::backToMe) }
-            Wording.wayToTariffs(tariffs)?.let { item { TariffsButton(it) { actions.goTo(Menu.TARIFFS) } } }
-            state.problem?.let { problem -> item { ProblemCard(problem, actions::askForLocation) } }
+    val state = search.nearby
+    LazyColumn(modifier, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Header(state, preferences, if (hasSwitch) NearbyView.LIST else null, actions) }
+        if (search.place != null) item { ElsewhereNote(actions::backToMe) }
+        Wording.wayToTariffs(tariffs)?.let { item { TariffsButton(it) { actions.goTo(Menu.TARIFFS) } } }
+        state.problem?.let { problem -> item { ProblemCard(problem, actions::askForLocation) } }
 
-            val overview = state.overview
-            if (overview == null) {
-                if (state.problem == null) item { CircularProgressIndicator(Modifier.padding(32.dp)) }
-                return@LazyColumn
-            }
-            val recommended = overview.recommendation?.station
-            recommended?.let { item { StationCard(it, tariffs, label = "Hinfahren: hier ist etwas frei", actions::open) } }
-            if (overview.stations.isEmpty()) item { Text(Wording.nothingFound(overview)) }
-            items(overview.stations.filter { it != recommended }, key = { it.station.id.value }) { StationCard(it, tariffs, label = null, actions::open) }
+        val overview = state.overview
+        if (overview == null) {
+            if (state.problem == null) item { CircularProgressIndicator(Modifier.padding(32.dp)) }
+            return@LazyColumn
         }
+        val recommended = overview.recommendation?.station
+        recommended?.let { item { StationCard(it, tariffs, label = "Hinfahren: hier ist etwas frei", actions::open) } }
+        if (overview.stations.isEmpty()) item { Text(Wording.nothingFound(overview)) }
+        items(overview.stations.filter { it != recommended }, key = { it.station.id.value }) { StationCard(it, tariffs, label = null, actions::open) }
     }
 }
 
@@ -99,20 +95,24 @@ internal fun TariffsButton(label: String, onTariffs: () -> Unit) {
 /** Zwei Ansichten derselben Auswahl. */
 internal enum class NearbyView(val label: String) { LIST("Liste"), MAP("Karte") }
 
+/** @param view was gerade zu sehen ist, `null`: Liste und Karte zugleich, dann entfällt das Umschalten */
 @Composable
-internal fun Header(state: NearbyState, preferences: Preferences, view: NearbyView, actions: NearbyActions) {
+internal fun Header(state: NearbyState, preferences: Preferences, view: NearbyView?, actions: NearbyActions) {
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        // Bei großer Schrift rutschen die Knöpfe unter den Namen, statt ihn mitten im Wort zu trennen.
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Column {
                 Title("Ladesau", MaterialTheme.typography.headlineMedium)
                 state.overview?.let {
                     Text(Wording.takenAt(it.takenAt), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            TextButton(onClick = actions::refresh, enabled = !state.isRefreshing) {
-                Text(if (state.isRefreshing) "Lädt …" else "Aktualisieren")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = actions::refresh, enabled = !state.isRefreshing) {
+                    Text(if (state.isRefreshing) "Lädt …" else "Aktualisieren")
+                }
+                IconButton(onClick = { actions.goTo(Menu.SETTINGS) }) { Icon(painterResource(R.drawable.ic_settings), contentDescription = Wording.SETTINGS) }
             }
-            IconButton(onClick = { actions.goTo(Menu.SETTINGS) }) { Icon(painterResource(R.drawable.ic_settings), contentDescription = Wording.SETTINGS) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             POWER_CHOICES.forEach { (label, power) ->
@@ -131,6 +131,7 @@ internal fun Header(state: NearbyState, preferences: Preferences, view: NearbyVi
                 border = chipBorder(preferences.operatorFilter.isActive, state.overview != null),
             )
         }
+        if (view == null) return@Column
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             NearbyView.entries.forEachIndexed { index, choice ->
                 SegmentedButton(

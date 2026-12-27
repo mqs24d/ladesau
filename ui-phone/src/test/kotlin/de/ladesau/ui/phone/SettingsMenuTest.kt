@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import de.ladesau.domain.model.*
 import de.ladesau.domain.port.StationSnapshot
 import de.ladesau.domain.rules.NearbyOverview
@@ -19,6 +20,7 @@ import de.ladesau.presentation.NearbyState
 import de.ladesau.presentation.Wording
 import de.ladesau.ui.phone.PageTrail.Menu
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +65,20 @@ class SettingsMenuTest {
         compose.onNodeWithContentDescription("Einstellungen").performClick()
         compose.onNodeWithText("Betreiber").performClick()
         compose.runOnIdle { assertEquals(listOf(Menu.SETTINGS, Menu.SETTINGS, Menu.OPERATOR_FILTER), opened) }
+    }
+
+    @Test fun `stehen Liste und Karte nebeneinander, gibt es nichts umzuschalten`() {
+        compose.setContent { Header(state, Preferences(), view = null, actions) }
+        compose.onNodeWithText("Karte").assertDoesNotExist()
+        compose.onNodeWithText("Betreiber").assertIsDisplayed()
+    }
+
+    @Test fun `nebeneinander nur, wenn beide genug Platz haben`() {
+        assertEquals("Handy hochkant", null, listWidthBesideMap(411.dp))
+        for (window in listOf(600.dp, 914.dp, 1280.dp)) {
+            val list = listWidthBesideMap(window)!!
+            assertTrue("$window", list >= 300.dp && window - list >= 300.dp)
+        }
     }
 
     @Test fun `das Menü nennt die Auswahl und führt zu beiden Seiten`() {

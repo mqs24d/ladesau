@@ -77,7 +77,7 @@ internal class StationScreen(
         pane.addAction(Action.Builder().setTitle("Navigation").setIcon(icon).setOnClickListener { navigateTo(station.station) }.build())
         if (besideMap) {
             mapAround(station, state)?.let(showOnMap)
-            val header = Header.Builder().setTitle(Wording.title(station.station)).setStartHeaderAction(Action.BACK).build()
+            val header = Header.Builder().setTitle(carContext.titleOf(station.station)).setStartHeaderAction(Action.BACK).build()
             return MapWithContentTemplate.Builder()
                 .setContentTemplate(PaneTemplate.Builder(pane.build()).setHeader(header).build())
                 .build()

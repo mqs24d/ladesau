@@ -34,7 +34,7 @@ internal fun StationOnMapPage(
     onBack: () -> Unit,
 ) {
     val content = remember(search.nearby.overview, search.place, search.ownPosition, station) { mapContent(search, station) }
-    Page(onBack) { insets ->
+    Page(onBack, isFullWidth = true) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             Column(Modifier.padding(PAGE_PADDING), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (station != null) {
