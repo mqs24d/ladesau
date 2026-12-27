@@ -27,7 +27,7 @@ class NearbyMapTest {
             )
         }
         val area = SearchArea(home, Distance(20_000.0))
-        return NearbyOverview.of(StationSnapshot(stations, area, now), home, ChargingNeed.DEFAULT, now)
+        return NearbyOverview.of(StationSnapshot(stations, area, now), home, Preferences(), now)
     }
 
     private fun around(overview: NearbyOverview?) =

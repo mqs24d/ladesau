@@ -10,7 +10,7 @@ import java.time.Instant
 
 class NearbyOverviewTest {
     private fun overview(vararg stations: Station, takenAt: Instant = NOW) = NearbyOverview.of(
-        StationSnapshot(stations.toList(), SearchArea(HOME, Distance(10_000.0)), takenAt), HOME, ChargingNeed.DEFAULT, NOW,
+        StationSnapshot(stations.toList(), SearchArea(HOME, Distance(10_000.0)), takenAt), HOME, Preferences(), NOW,
     )
 
     @Test fun `empfiehlt die nächste Station mit freiem Platz, nicht die nächste überhaupt`() {

@@ -26,18 +26,16 @@ import androidx.compose.ui.unit.dp
 import de.ladesau.domain.model.OperatorFilter
 import de.ladesau.domain.model.PreferredOperators
 import de.ladesau.domain.rules.OperatorInReach
-import de.ladesau.presentation.NearbyState
 import de.ladesau.presentation.Wording
 
 /** Hier wählst du, welche Betreiber zu sehen sind. */
 @Composable
-internal fun OperatorChoice(state: NearbyState, onFilter: (OperatorFilter) -> Unit, onBack: () -> Unit) {
-    val filter = state.operatorFilter
+internal fun OperatorChoice(filter: OperatorFilter, inReach: List<OperatorInReach>?, onFilter: (OperatorFilter) -> Unit, onBack: () -> Unit) {
     OperatorPage(
         title = "Betreiber",
         explanation = "Ohne Auswahl siehst du alle Betreiber, sonst nur die gewählten. Das gilt auch für die Empfehlung und im Auto und bleibt gespeichert.",
         resetLabel = "Alle anzeigen",
-        inReach = state.overview?.operators,
+        inReach = inReach,
         chosen = filter.names,
         isChosen = filter::isChosen,
         onChoose = { name, isChosen -> onFilter(filter.choose(name, isChosen)) },
@@ -48,13 +46,17 @@ internal fun OperatorChoice(state: NearbyState, onFilter: (OperatorFilter) -> Un
 
 /** Hier wählst du, wessen freie Stationen zuerst empfohlen werden. Zu sehen bleiben alle. */
 @Composable
-internal fun PreferredOperatorChoice(state: NearbyState, onPreferred: (PreferredOperators) -> Unit, onBack: () -> Unit) {
-    val preferred = state.preferredOperators
+internal fun PreferredOperatorChoice(
+    preferred: PreferredOperators,
+    inReach: List<OperatorInReach>?,
+    onPreferred: (PreferredOperators) -> Unit,
+    onBack: () -> Unit,
+) {
     OperatorPage(
         title = "Bevorzugte Betreiber",
         explanation = Wording.PREFERRED_OPERATORS_EXPLAINED,
         resetLabel = "Keine bevorzugen",
-        inReach = state.overview?.operators,
+        inReach = inReach,
         chosen = preferred.names,
         isChosen = preferred::isChosen,
         onChoose = { name, isChosen -> onPreferred(preferred.choose(name, isChosen)) },

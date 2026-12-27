@@ -2,6 +2,10 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
+kotlin {
+    explicitApi()
+}
+
 android {
     namespace = "de.ladesau.ui.map"
     compileSdk {
@@ -16,7 +20,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":presentation"))
+    api(project(":domain"))
     implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.maplibre)

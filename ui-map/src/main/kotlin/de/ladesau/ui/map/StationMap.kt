@@ -46,7 +46,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /** Ausschnitt der Karte, zum Merken über Bildschirmwechsel hinweg. */
-data class MapCamera(
+public data class MapCamera(
     val latitude: Double,
     val longitude: Double,
     val zoom: Double,
@@ -56,9 +56,9 @@ data class MapCamera(
     /** Mitte des Ausschnitts. Über die Datumsgrenze geschoben, zählt die Karte über 180 Grad hinaus. */
     val center: GeoPoint get() = GeoPoint(latitude.coerceIn(-90.0, 90.0), (longitude + 180).mod(360.0) - 180)
 
-    companion object {
+    public companion object {
         /** [place] in der Mitte, so nah, dass die Straßen ringsum zu erkennen sind. */
-        fun on(place: GeoPoint): MapCamera = MapCamera(place.latitude, place.longitude, CLOSEST_ZOOM)
+        public fun on(place: GeoPoint): MapCamera = MapCamera(place.latitude, place.longitude, CLOSEST_ZOOM)
     }
 }
 
@@ -71,20 +71,20 @@ private const val CLOSEST_ZOOM = 15.0
  *
  * Ohne Netz und ohne zwischengespeicherte Karte erscheinen die Markierungen auf leerem Grund.
  */
-class StationMap(
+public class StationMap(
     private val context: Context,
     isDark: Boolean,
     /** `null`: Die Karte reagiert nicht auf Berührung, so im Auto. */
     private val touch: Touch? = null,
 ) {
-    interface Touch {
-        fun onStation(id: StationId)
-        fun onCamera(camera: MapCamera)
+    public interface Touch {
+        public fun onStation(id: StationId)
+        public fun onCamera(camera: MapCamera)
     }
 
     private val mapView: MapView
     private val credit = TextView(context)
-    val view: View
+    public val view: View
 
     private var map: MapLibreMap? = null
     private var style: Style? = null
@@ -102,7 +102,7 @@ class StationMap(
 
     private class Failure(val takenAt: Instant?)
 
-    var isDark: Boolean = isDark
+    public var isDark: Boolean = isDark
         set(value) {
             if (field == value) return
             field = value
@@ -149,7 +149,7 @@ class StationMap(
     }
 
     /** Lässt die Karte mit der Oberfläche leben. Danach [close] aufrufen, sobald sie verschwindet. */
-    fun attachTo(lifecycle: Lifecycle) {
+    public fun attachTo(lifecycle: Lifecycle) {
         this.lifecycle = lifecycle
         lifecycle.addObserver(observer)
         mapView.getMapAsync { ready ->
@@ -172,7 +172,7 @@ class StationMap(
         if (event != Lifecycle.Event.ON_DESTROY) reached = event.targetState
     }
 
-    fun close() {
+    public fun close() {
         if (isClosed) return
         isClosed = true
         mapView.removeCallbacks(giveUpWaiting)
@@ -184,7 +184,7 @@ class StationMap(
         style = null
     }
 
-    fun show(content: MapContent) {
+    public fun show(content: MapContent) {
         if (this.content == content) return
         val isFirst = this.content == null
         this.content = content
@@ -194,17 +194,17 @@ class StationMap(
     }
 
     /** Hält die Quellenangabe in dem Teil der Karte, den nichts verdeckt. */
-    fun keepClear(right: Int, bottom: Int) = credit.updateLayoutParams<FrameLayout.LayoutParams> {
+    public fun keepClear(right: Int, bottom: Int): Unit = credit.updateLayoutParams<FrameLayout.LayoutParams> {
         setMargins(0, 0, right, bottom)
     }
 
-    fun moveTo(camera: MapCamera) = whenLaidOut {
+    public fun moveTo(camera: MapCamera): Unit = whenLaidOut {
         isByHand = camera.isByHand
         it.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(camera.latitude, camera.longitude), camera.zoom))
     }
 
     /** Wählt den Ausschnitt so, dass alle [points] im Bild sind, im Auto nur im sichtbaren Teil [visible]. */
-    fun frame(points: List<GeoPoint>, visible: Rect? = null) = whenLaidOut { map ->
+    public fun frame(points: List<GeoPoint>, visible: Rect? = null): Unit = whenLaidOut { map ->
         isByHand = false
         val corners = points.map { LatLng(it.latitude, it.longitude) }.distinct()
         val area = visible?.takeUnless { it.isEmpty } ?: Rect(0, 0, view.width, view.height)

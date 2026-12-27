@@ -131,7 +131,7 @@ public object Wording {
         "Stand ${time.format(instant.atZone(zone))} Uhr"
 
     public fun nothingFound(overview: NearbyOverview): String =
-        "Keine passende Station ${if (overview.operatorFilter.isActive) "der gewählten Betreiber " else ""}" +
+        "Keine passende Station ${if (overview.preferences.operatorFilter.isActive) "der gewählten Betreiber " else ""}" +
             "im Umkreis von ${(overview.coveredArea.radius.meters / 1_000).roundToInt()} km"
 
     /** Beschriftung des Betreiberfilters: „Betreiber", „EWE Go" oder „3 Betreiber". */

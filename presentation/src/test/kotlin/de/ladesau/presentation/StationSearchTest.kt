@@ -33,21 +33,16 @@ class StationSearchTest {
 
     private val aroundSource = Source()
     private val elsewhereSource = Source()
-    private val saved = mutableListOf<OperatorFilter>()
-    private val store = object : OperatorFilterStore {
-        override suspend fun load() = OperatorFilter.ALL
-        override fun save(filter: OperatorFilter) { saved += filter }
-    }
-    private val savedPreferred = mutableListOf<PreferredOperators>()
-    private val preferredStore = object : PreferredOperatorsStore {
-        override suspend fun load() = PreferredOperators.NONE
-        override fun save(preferred: PreferredOperators) { savedPreferred += preferred }
-    }
+    private val saved = mutableListOf<Preferences>()
+    private val preferences = MyPreferences(object : PreferencesStore {
+        override suspend fun load() = Preferences()
+        override fun save(preferences: Preferences) { saved += preferences }
+    })
     private val position = object : PositionSource {
         override suspend fun currentPosition() = PositionResult.Found(home)
     }
-    private val around = NearbyStations(aroundSource, position, store, preferredStore, clock)
-    private val search = StationSearch(around, elsewhereSource, clock)
+    private val around = NearbyStations(aroundSource, position, preferences, clock)
+    private val search = StationSearch(around, preferences, elsewhereSource, clock)
     private fun stations(state: NearbyState) = state.overview!!.stations.map { it.station.position }
 
     @Test fun `am Suchort stehen dessen Stationen, das Auto behält deine`() = runTest {
@@ -88,35 +83,23 @@ class StationSearchTest {
         assertNull(around.state.value.problem)
     }
 
-    @Test fun `Leistung und Betreiber gelten an beiden Orten, gespeichert wird einmal`() = runTest {
+    @Test fun `deine Auswahl gilt an beiden Orten, gespeichert wird einmal`() = runTest {
         around.refresh()
-        search.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power(0)))
         search.searchAt(away)
-        search.refresh()
-        assertEquals(Power(0), search.current.nearby.need.minPower)
-        search.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power.kilowatts(300)))
-        assertTrue(search.current.nearby.overview!!.stations.isEmpty())
-        val filter = OperatorFilter(setOf("EnBW"))
-        search.changeOperatorFilter(filter)
+        val visible = launch { search.keepFresh() }
+        search.state.first { it.nearby.overview?.stations?.size == 1 }
+        val chosen = Preferences(ChargingNeed.DEFAULT.copy(minPower = Power.kilowatts(300)), OperatorFilter(setOf("EnBW")), PreferredOperators(setOf("Muster")))
+        preferences.change { chosen }
+        val found = search.state.first { it.nearby.overview?.preferences == chosen }
+        assertEquals(away, found.place)
+        assertTrue(found.nearby.overview!!.stations.isEmpty())
         search.backToMe()
-        assertEquals(filter, search.current.nearby.operatorFilter)
-        assertEquals(Power.kilowatts(300), search.current.nearby.need.minPower)
-        assertEquals(listOf(filter), saved)
+        val back = search.state.first { it.place == null && it.nearby.overview?.preferences == chosen }
+        assertTrue(back.nearby.overview!!.stations.isEmpty())
         search.searchAt(further)
-        assertEquals(filter, search.current.nearby.operatorFilter)
-    }
-
-    @Test fun `bevorzugte Betreiber gelten an beiden Orten, gespeichert wird einmal`() = runTest {
-        around.refresh()
-        search.searchAt(away)
-        search.refresh()
-        val preferred = PreferredOperators(setOf("Muster"))
-        search.changePreferredOperators(preferred)
-        assertEquals(preferred, search.current.nearby.overview!!.preferredOperators)
-        assertEquals(preferred, around.state.value.overview!!.preferredOperators)
-        assertEquals(listOf(preferred), savedPreferred)
-        search.searchAt(further)
-        assertEquals(preferred, search.current.nearby.preferredOperators)
+        search.state.first { it.place == further && it.nearby.overview?.preferences == chosen }
+        assertEquals(listOf(chosen), saved)
+        visible.cancel()
     }
 
     @Test fun `angeboten wird die Suche erst ein gutes Stück neben der Mitte`() = runTest {

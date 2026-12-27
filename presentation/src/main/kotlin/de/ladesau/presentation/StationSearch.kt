@@ -1,15 +1,11 @@
 package de.ladesau.presentation
 
-import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
-import de.ladesau.domain.model.OperatorFilter
-import de.ladesau.domain.model.PreferredOperators
-import de.ladesau.domain.port.OperatorFilterStore
 import de.ladesau.domain.port.PositionResult
 import de.ladesau.domain.port.PositionSource
-import de.ladesau.domain.port.PreferredOperatorsStore
 import de.ladesau.domain.port.StationSource
+import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +13,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import java.time.Clock
 
 /**
  * Was das Handy zeigt: die Lage um dich herum oder die an einem Suchort, den du auf der Karte wählst.
@@ -25,6 +20,7 @@ import java.time.Clock
  */
 public class StationSearch(
     private val around: NearbyStations,
+    private val preferences: MyPreferences,
     /** Eine eigene Instanz: Die Quelle hält nur ein Gebiet vor, sonst lüden Handy und Auto im Wechsel neu. */
     private val elsewhereSource: StationSource,
     private val clock: Clock = Clock.systemUTC(),
@@ -54,49 +50,18 @@ public class StationSearch(
 
     public suspend fun refresh(): Unit = (elsewhere.value?.stations ?: around).refresh(force = true)
 
-    /** Sucht rund um [place]. Den Abruf startet [keepFresh]. Leistung, Betreiberfilter und bevorzugte Betreiber gelten weiter. */
+    /** Sucht rund um [place]. Den Abruf startet [keepFresh]. Deine Auswahl gilt auch dort. */
     public fun searchAt(place: GeoPoint) {
         // Immer neu, damit nie Stationen vom vorigen Suchort stehen bleiben.
-        val stations = NearbyStations(elsewhereSource, Fixed(place), FilterNotStored, PreferenceNotStored, clock)
-        stations.changeNeed(around.state.value.need)
-        stations.changeOperatorFilter(around.state.value.operatorFilter)
-        stations.changePreferredOperators(around.state.value.preferredOperators)
-        elsewhere.value = Elsewhere(place, stations)
+        elsewhere.value = Elsewhere(place, NearbyStations(elsewhereSource, Fixed(place), preferences, clock))
     }
 
     public fun backToMe() {
         elsewhere.value = null
     }
 
-    public fun changeNeed(need: ChargingNeed) {
-        around.changeNeed(need)
-        elsewhere.value?.stations?.changeNeed(need)
-    }
-
-    public fun changeOperatorFilter(filter: OperatorFilter) {
-        around.changeOperatorFilter(filter)
-        elsewhere.value?.stations?.changeOperatorFilter(filter)
-    }
-
-    public fun changePreferredOperators(preferred: PreferredOperators) {
-        around.changePreferredOperators(preferred)
-        elsewhere.value?.stations?.changePreferredOperators(preferred)
-    }
-
     private class Fixed(private val place: GeoPoint) : PositionSource {
         override suspend fun currentPosition(): PositionResult = PositionResult.Found(place)
-    }
-
-    /** Gespeichert wird schon von [around]. */
-    private object FilterNotStored : OperatorFilterStore {
-        override suspend fun load(): OperatorFilter = OperatorFilter.ALL
-        override fun save(filter: OperatorFilter): Unit = Unit
-    }
-
-    /** Wie [FilterNotStored]. */
-    private object PreferenceNotStored : PreferredOperatorsStore {
-        override suspend fun load(): PreferredOperators = PreferredOperators.NONE
-        override fun save(preferred: PreferredOperators): Unit = Unit
     }
 }
 

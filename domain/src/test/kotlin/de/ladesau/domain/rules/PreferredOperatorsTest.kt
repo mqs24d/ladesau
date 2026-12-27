@@ -46,7 +46,7 @@ class PreferredOperatorsTest {
             ),
             SearchArea(HOME, Distance(10_000.0)), NOW,
         ),
-        HOME, ChargingNeed.DEFAULT, NOW, filter, preferred,
+        HOME, Preferences(operatorFilter = filter, preferredOperators = preferred), NOW,
     )
 
     @Test fun `alle Betreiber bleiben sichtbar und nach Entfernung sortiert`() {

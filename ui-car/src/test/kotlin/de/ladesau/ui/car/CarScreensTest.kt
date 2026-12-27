@@ -20,10 +20,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ApplicationProvider
 import de.ladesau.domain.model.*
 import de.ladesau.domain.port.*
+import de.ladesau.presentation.MyPreferences
 import de.ladesau.presentation.MyTariffs
 import de.ladesau.presentation.NearbyStations
 import de.ladesau.ui.map.MapContent
 import de.ladesau.ui.map.MarkerStatus
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -33,9 +37,6 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 
 @Suppress("DEPRECATION")
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -73,6 +74,10 @@ class CarScreensTest(private val carApi: Int) {
         },
     )
 
+    private val preferences = MyPreferences(object : PreferencesStore {
+        override suspend fun load() = Preferences()
+        override fun save(preferences: Preferences) = Unit
+    })
     private val nearby = NearbyStations(
         object : StationSource {
             override suspend fun stationsIn(area: SearchArea): StationSnapshot {
@@ -88,14 +93,7 @@ class CarScreensTest(private val carApi: Int) {
         object : PositionSource {
             override suspend fun currentPosition() = position
         },
-        object : OperatorFilterStore {
-            override suspend fun load() = OperatorFilter.ALL
-            override fun save(filter: OperatorFilter) = Unit
-        },
-        object : PreferredOperatorsStore {
-            override suspend fun load() = PreferredOperators.NONE
-            override fun save(preferred: PreferredOperators) = Unit
-        },
+        preferences,
     )
 
     /** Erfundene Preise. „Nord" betreibt die Säulen mit `DENOR`, „Süd" hat hier keine eigenen. */
@@ -122,6 +120,12 @@ class CarScreensTest(private val carApi: Int) {
     /** Gibt den Ladepunkten Kennungen dieses Betreibers. */
     private fun Station.of(operator: String) =
         copy(chargePoints = chargePoints.mapIndexed { i, it -> it.copy(id = EvseId.of("$operator*E${id.value}$i")) })
+
+    /** Ändert die Auswahl wie am Handy. Neu bewertet wird ohne neuen Abruf. */
+    private fun prefer(change: Preferences.() -> Preferences) {
+        preferences.change(change)
+        if (nearby.state.value.overview != null) runBlocking { nearby.refresh() }
+    }
 
     private fun refresh() = runBlocking { nearby.refresh(force = true) }
     private fun rows(screen: NearbyScreen) =
@@ -270,7 +274,7 @@ class CarScreensTest(private val carApi: Int) {
             station("nah", 0.01, PointState.Free).copy(operator = Operator("EnBW")),
             station("fern", 0.05, PointState.Free),
         )
-        nearby.changeOperatorFilter(OperatorFilter(setOf("EWE Go")))
+        prefer { copy(operatorFilter = OperatorFilter(setOf("EWE Go"))) }
         refresh()
         val row = rows(screen()).single()
         assertTrue(row.title.toString(), row.title.toString().contains("EWE Go"))
@@ -288,7 +292,7 @@ class CarScreensTest(private val carApi: Int) {
 
     @Test fun `ein bevorzugter Betreiber steht beim ersten Aufbau oben, auch wenn er sonst nicht in die Liste passte`() {
         freeAt(1..10, preferred = setOf(6))
-        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        prefer { copy(preferredOperators = PreferredOperators(setOf("Muster"))) }
         refresh()
         val rows = rows(screen())
         assertEquals(6, kilometre(rows[0]))
@@ -302,7 +306,7 @@ class CarScreensTest(private val carApi: Int) {
         refresh()
         val screen = screen()
         assertEquals(listOf(1, 2, 3, 4), rows(screen).map(::kilometre))
-        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        prefer { copy(preferredOperators = PreferredOperators(setOf("Muster"))) }
         assertEquals(listOf(3, 1, 2, 4), rows(screen).map(::kilometre))
         assertEquals("Hinfahren · 1 frei", texts(rows(screen)[0])[0])
     }
@@ -312,7 +316,7 @@ class CarScreensTest(private val carApi: Int) {
         refresh()
         val screen = screen()
         rows(screen)
-        fun prefer(vararg names: String) = nearby.changePreferredOperators(PreferredOperators(names.toSet()))
+        fun prefer(vararg names: String) = prefer { copy(preferredOperators = PreferredOperators(names.toSet())) }
         prefer("Muster"); rows(screen)
         prefer(); rows(screen)
         prefer("Muster")
@@ -324,7 +328,7 @@ class CarScreensTest(private val carApi: Int) {
 
     @Test fun `die Vorliebe gilt während der Fahrt nur unter den Stationen vor dir`() {
         freeAt(listOf(2, 8, 13, 17), preferred = setOf(2, 17))
-        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        prefer { copy(preferredOperators = PreferredOperators(setOf("Muster"))) }
         val screen = screen(refreshIsFree = true)
         fun firstAt(km: Double): Int { driveTo(km); return kilometre(rows(screen)[0]) }
         assertEquals(2, firstAt(0.0))
@@ -783,11 +787,11 @@ class CarScreensTest(private val carApi: Int) {
 
     @Test fun `Filter lockern am Handy holt nahe Stationen sofort in die volle Liste`() {
         freeAt(1..12, preferred = (7..12).toSet())
-        nearby.changeOperatorFilter(OperatorFilter(setOf("Muster")))
+        prefer { copy(operatorFilter = OperatorFilter(setOf("Muster"))) }
         refresh()
         val screen = screen(refreshIsFree = true)
         assertEquals(7, kilometre(rows(screen)[0]))
-        nearby.changeOperatorFilter(OperatorFilter.ALL)
+        prefer { copy(operatorFilter = OperatorFilter.ALL) }
         assertEquals(1, kilometre(rows(screen)[0]))
         assertEquals("Hinfahren · 1 frei", texts(rows(screen)[0])[0])
     }
@@ -795,11 +799,11 @@ class CarScreensTest(private val carApi: Int) {
     @Test fun `weniger Leistung am Handy ordnet die Liste im Auto neu`() {
         freeAt(1..12, preferred = emptySet())
         stations = stations.mapIndexed { i, it -> if (i < 6) it.withPower(50) else it }
-        nearby.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power.kilowatts(150)))
+        prefer { copy(need = ChargingNeed.DEFAULT.copy(minPower = Power.kilowatts(150))) }
         refresh()
         val screen = screen(refreshIsFree = true)
         assertEquals(7, kilometre(rows(screen)[0]))
-        nearby.changeNeed(ChargingNeed.DEFAULT)
+        prefer { copy(need = ChargingNeed.DEFAULT) }
         assertEquals(1, kilometre(rows(screen)[0]))
     }
 

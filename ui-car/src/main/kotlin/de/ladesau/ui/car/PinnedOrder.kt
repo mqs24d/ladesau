@@ -1,17 +1,15 @@
 package de.ladesau.ui.car
 
-import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
-import de.ladesau.domain.model.OperatorFilter
-import de.ladesau.domain.model.PreferredOperators
+import de.ladesau.domain.model.Preferences
 import de.ladesau.domain.model.StationId
 import de.ladesau.domain.rules.NearbyOverview
 import de.ladesau.domain.rules.NearbyStation
 
 /**
  * Hält Auswahl und Reihenfolge der Zeilen fest, bis sich neu sortieren lohnt: wenn du selbst
- * aktualisierst, am Handy etwas anderes wählst ([Choice]), nach [RESORT_AFTER] Fahrt oder wenn die erste Station
+ * aktualisierst, am Handy etwas anderes wählst ([Preferences]), nach [RESORT_AFTER] Fahrt oder wenn die erste Station
  * hinter dir liegt oder wegfällt.
  *
  * Erlaubt Android Auto freie Aktualisierungen, rücken auch bei jeder Lücke Stationen nach.
@@ -24,7 +22,7 @@ internal class PinnedOrder {
     private val track = DrivenTrack()
     private var pinned: List<NearbyStation>? = null
     private var sortedAt: GeoPoint? = null
-    private var sortedFor: Choice? = null
+    private var sortedFor: Preferences? = null
     private var countedChanges = 0
     private var hasFilledUp = false
     private var hasSeenComplete = false
@@ -63,7 +61,7 @@ internal class PinnedOrder {
                 }
                 pinned = sorted
                 sortedAt = position
-                sortedFor = Choice(overview)
+                sortedFor = overview.preferences
                 released = false
             } else {
                 needsRefresh = isOutdated
@@ -83,7 +81,7 @@ internal class PinnedOrder {
     }
 
     private fun isOutdated(shown: List<NearbyStation>, overview: NearbyOverview, position: GeoPoint): Boolean {
-        if (Choice(overview) != sortedFor) return true
+        if (overview.preferences != sortedFor) return true
         val drivenFar = sortedAt?.let { it.distanceTo(position) >= RESORT_AFTER } ?: false
         val first = shown.firstOrNull() ?: return drivenFar
         val firstNow = overview.stations.find { it.station.id == first.station.id }
@@ -116,11 +114,6 @@ internal class PinnedOrder {
     /** Was hinter dir liegt, empfehlen wir im Auto nicht, dafür die nächste vor dir. */
     private fun recommendedAhead(overview: NearbyOverview): NearbyStation? =
         overview.recommendationAmong { !track.hasPassed(it) }?.station
-
-    /** Was du am Handy gewählt hast und die Liste ändert. */
-    private data class Choice(val need: ChargingNeed, val operatorFilter: OperatorFilter, val preferred: PreferredOperators) {
-        constructor(overview: NearbyOverview) : this(overview.need, overview.operatorFilter, overview.preferredOperators)
-    }
 
     private fun List<NearbyStation>.ids() = map { it.station.id }
 

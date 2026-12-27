@@ -16,9 +16,9 @@ import androidx.core.graphics.withRotation
  * Zeichnet die Markierungen. Frei ist ein voller Kreis, belegt ein volles Quadrat, außer Betrieb eine
  * Raute, unbekannt ein hohler, gestrichelter Kreis: So bleibt der Status auch ohne Farbe lesbar.
  */
-object MarkerIcon {
+public object MarkerIcon {
     /** Für die Karte: mit Spitze, die unten in der Bildmitte auf den Ort zeigt. */
-    fun pin(context: Context, marker: StationMarker): Bitmap =
+    internal fun pin(context: Context, marker: StationMarker): Bitmap =
         draw(
             context, marker,
             size = if (marker.isRecommended || marker.isHighlighted) 42f else 32f,
@@ -28,17 +28,17 @@ object MarkerIcon {
         )
 
     /** Für eine Listenzeile, damit sie zur Markierung auf der Karte passt. Ohne Schwein, das steht samt Dauer im Text daneben. */
-    fun badge(context: Context, marker: StationMarker): Bitmap = draw(context, marker, size = 88f, tip = 0f)
+    public fun badge(context: Context, marker: StationMarker): Bitmap = draw(context, marker, size = 88f, tip = 0f)
 
     /** Der eigene Standort: blauer Punkt mit weißem Rand und Hof. */
-    fun ownPosition(context: Context): Bitmap = canvas(context, 28f, 28f) {
+    internal fun ownPosition(context: Context): Bitmap = canvas(context, 28f, 28f) {
         drawCircle(14f, 14f, 14f, fill(0x400B5CA8))
         drawCircle(14f, 14f, 9f, fill(Color.WHITE))
         drawCircle(14f, 14f, 6.5f, fill(BLUE))
     }
 
     /** Der Suchort: ein Fadenkreuz, damit ihn niemand mit dir oder einer Station verwechselt. */
-    fun searchPlace(context: Context): Bitmap = canvas(context, 32f, 32f) {
+    internal fun searchPlace(context: Context): Bitmap = canvas(context, 32f, 32f) {
         for ((color, width) in listOf(Color.WHITE to 5f, BLUE to 2.5f)) {
             val paint = stroke(color, width)
             drawCircle(16f, 16f, 8f, paint)
