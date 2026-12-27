@@ -2,20 +2,16 @@ package de.ladesau.ui.phone
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ladesau.domain.model.StationId
 import de.ladesau.domain.rules.NearbyStation
@@ -38,18 +34,17 @@ internal fun StationOnMapPage(
     onBack: () -> Unit,
 ) {
     val content = remember(search.nearby.overview, search.place, search.ownPosition, station) { mapContent(search, station) }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
+    Page(onBack) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("Zurück") }
+            Column(Modifier.padding(PAGE_PADDING), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (station != null) {
-                    Text(Wording.title(station.station), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Title(Wording.title(station.station), MaterialTheme.typography.titleLarge)
                     Text(Wording.availability(station.availability))
                 }
                 if (content == null) CircularProgressIndicator(Modifier.padding(16.dp))
             }
             if (content != null) {
-                MapSurface(rememberStationMap(content, camera, onCamera, onOpen), content, Modifier.fillMaxWidth().weight(1f))
+                MapSurface(rememberStationMap(content, camera, onCamera, onOpen), content, search.nearby.overview, onOpen, Modifier.fillMaxWidth().weight(1f))
             }
         }
     }

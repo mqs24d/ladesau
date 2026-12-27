@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nur für das Startfenster. Derselbe Grund wie in Theme.kt, damit beim Öffnen nichts aufblitzt. -->
+    <style name="Theme.Ladesau" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorBackground">@color/window_background</item>
+    </style>
+    <color name="window_background">#101417</color>
+</resources>

@@ -22,6 +22,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.AttributionDialogManager
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -84,6 +85,9 @@ public class StationMap(
 
     private val mapView: MapView
     private val credit = TextView(context)
+
+    /** Tippfläche der Quellenangabe, höher als ihr Text. */
+    private val creditArea = FrameLayout(context)
     public val view: View
 
     private var map: MapLibreMap? = null
@@ -114,8 +118,8 @@ public class StationMap(
         val isTouchable = touch != null
         val options = MapLibreMapOptions.createFromAttributes(context)
             .logoEnabled(false)
-            .attributionEnabled(isTouchable)
-            .attributionMargins(intArrayOf(dp(4), 0, 0, dp(4)))
+            // Unsere Quellenangabe steht immer da und führt auf Tippen zu denselben Angaben.
+            .attributionEnabled(false)
             .compassEnabled(false)
             .rotateGesturesEnabled(false)
             .tiltGesturesEnabled(false)
@@ -124,11 +128,12 @@ public class StationMap(
             .doubleTapGesturesEnabled(isTouchable)
             .quickZoomGesturesEnabled(isTouchable)
             .foregroundLoadColor(if (isDark) DARK_GROUND else LIGHT_GROUND)
-        mapView = MapView(context, options)
+        // Vorgelesen würde nur ein englischer Hinweis auf MapLibre. Was die Karte zeigt, sagt, wer sie einbaut.
+        mapView = MapView(context, options).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         view = FrameLayout(context).apply {
             addView(mapView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
             addView(
-                credit,
+                creditArea,
                 FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END,
                 ),
@@ -139,7 +144,13 @@ public class StationMap(
             textSize = 11f
             val side = dp(6)
             setPadding(side, dp(2), side, dp(2))
-            if (isTouchable) setOnClickListener { openCopyright() }
+        }
+        creditArea.apply {
+            addView(credit, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+            if (isTouchable) {
+                minimumHeight = dp(48)
+                setOnClickListener { openCopyright() }
+            }
         }
         colorCredit()
         mapView.addOnDidFailLoadingMapListener {
@@ -194,7 +205,7 @@ public class StationMap(
     }
 
     /** Hält die Quellenangabe in dem Teil der Karte, den nichts verdeckt. */
-    public fun keepClear(right: Int, bottom: Int): Unit = credit.updateLayoutParams<FrameLayout.LayoutParams> {
+    public fun keepClear(right: Int, bottom: Int): Unit = creditArea.updateLayoutParams<FrameLayout.LayoutParams> {
         setMargins(0, 0, right, bottom)
     }
 
@@ -335,7 +346,10 @@ public class StationMap(
         credit.setBackgroundColor(if (isDark) 0xB3101417.toInt() else 0xB3FFFFFF.toInt())
     }
 
+    /** Alle Quellen mit ihren Seiten. Ohne geladene Karte bleibt der Weg zu OpenStreetMap. */
     private fun openCopyright() {
+        val map = map
+        if (map != null && style != null && failedAt == null) return AttributionDialogManager(context, map).onClick(creditArea)
         val page = Intent(Intent.ACTION_VIEW, Uri.parse(BaseMap.COPYRIGHT_PAGE))
         // Ohne Browser passiert nichts, der Hinweis selbst steht ja da.
         runCatching { context.startActivity(page) }

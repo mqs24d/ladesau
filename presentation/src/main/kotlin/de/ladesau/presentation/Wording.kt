@@ -65,6 +65,13 @@ public object Wording {
     public const val SEARCHING: String = "Sucht …"
     public const val AROUND_ME: String = "Mein Umkreis"
 
+    /** Was TalkBack zur Karte sagt. */
+    public fun map(stations: Int): String =
+        if (stations == 0) "Karte ohne Stationen" else "Karte, ${stationCount(stations)}. Alle stehen auch in der Liste."
+
+    public fun openStation(nearby: NearbyStation): String =
+        "${title(nearby.station)} öffnen, ${availability(nearby.availability)}, ${distance(nearby.distance)}"
+
     public fun power(power: Power): String = "${power.watts / 1_000} kW"
 
     public fun point(assessed: AssessedPoint): String = when (val it = assessed.assessment) {

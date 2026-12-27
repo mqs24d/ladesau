@@ -25,12 +25,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.Preferences
 import de.ladesau.domain.model.StationId
+import de.ladesau.domain.rules.NearbyOverview
 import de.ladesau.domain.rules.NearbyStation
 import de.ladesau.presentation.SearchState
 import de.ladesau.presentation.Wording
@@ -136,10 +141,10 @@ private fun NearbyMap(
         if (!hasMovedOn) map.frame(content.focus)
     }
     Box(modifier) {
-        MapSurface(map, content, Modifier.matchParentSize())
+        MapSurface(map, content, search.nearby.overview, actions::open, Modifier.matchParentSize())
         FilledTonalButton(
             onClick = { if (search.place != null) actions.backToMe() else map.frame(content.focus) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 32.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 48.dp),
         ) { Text(Wording.AROUND_ME) }
     }
 }
@@ -172,15 +177,38 @@ internal fun rememberStationMap(
     return map
 }
 
+/**
+ * Die Karte selbst. Markierungen sind gezeichnet und für TalkBack unsichtbar, deshalb lassen sich die
+ * wichtigsten Stationen dort über die Aktionen der Karte öffnen.
+ */
 @Composable
-internal fun MapSurface(map: StationMap, content: MapContent, modifier: Modifier = Modifier) {
+internal fun MapSurface(
+    map: StationMap,
+    content: MapContent,
+    overview: NearbyOverview?,
+    onOpen: (StationId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val isDark = isSystemInDarkTheme()
-    AndroidView(
-        factory = { map.view },
-        update = {
-            map.isDark = isDark
-            map.show(content)
-        },
-        modifier = modifier.clipToBounds(),
-    )
+    val stations = overview?.stations.orEmpty().associateBy { it.station.id }
+    val described = modifier.clipToBounds().semantics {
+        contentDescription = Wording.map(content.markers.size)
+        customActions = content.markers.mapNotNull { stations[it.station] }.take(SPOKEN_STATIONS).map {
+            CustomAccessibilityAction(Wording.openStation(it)) { onOpen(it.station.id); true }
+        }
+    }
+    // Ein eigener Rahmen, denn an der Ansicht selbst gingen die Angaben verloren.
+    Box(described) {
+        AndroidView(
+            factory = { map.view },
+            update = {
+                map.isDark = isDark
+                map.show(content)
+            },
+            modifier = Modifier.matchParentSize(),
+        )
+    }
 }
+
+/** Mehr Aktionen wären beim Vorlesen mühsam. Alle Stationen stehen in der Liste. */
+private const val SPOKEN_STATIONS = 8
