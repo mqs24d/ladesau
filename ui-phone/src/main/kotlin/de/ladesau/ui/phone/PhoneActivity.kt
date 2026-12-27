@@ -114,12 +114,7 @@ public class PhoneActivity : ComponentActivity() {
                     override fun backToMe() = search.backToMe()
                     private fun switchTo(chosen: NearbyView) { view = chosen }
                 }
-                when (view) {
-                    NearbyView.LIST -> listPlaces.SaveableStateProvider("${found.place}") {
-                        NearbyList(state, preferences, isElsewhere, tariffs, actions)
-                    }
-                    NearbyView.MAP -> NearbyMapPage(found, preferences, camera, onCamera = { camera = it }, actions)
-                }
+                NearbyPage(found, preferences, tariffs, view, camera, onCamera = { camera = it }, listPlaces, actions)
             }
         }
     }

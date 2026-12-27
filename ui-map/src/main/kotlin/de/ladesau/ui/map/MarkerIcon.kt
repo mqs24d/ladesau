@@ -17,11 +17,17 @@ import androidx.core.graphics.withRotation
  * Raute, unbekannt ein hohler, gestrichelter Kreis: So bleibt der Status auch ohne Farbe lesbar.
  */
 public object MarkerIcon {
-    /** Für die Karte: mit Spitze, die unten in der Bildmitte auf den Ort zeigt. */
+    /**
+     * Für die Karte: mit Spitze, die unten in der Bildmitte auf den Ort zeigt. Mit Nummer, also im Auto,
+     * größer: Google empfiehlt dort Markierungen ab 36 dp und Schrift ab 24 dp.
+     */
     internal fun pin(context: Context, marker: StationMarker): Bitmap =
         draw(
             context, marker,
-            size = if (marker.isRecommended || marker.isHighlighted) 42f else 32f,
+            size = when {
+                marker.number != null -> if (marker.isRecommended || marker.isHighlighted) 56f else 48f
+                else -> if (marker.isRecommended || marker.isHighlighted) 42f else 32f
+            },
             // Länger, damit die Spitze unter dem Hof hervorschaut.
             tip = if (marker.isHighlighted) 14f else 7f,
             overhang = if (marker.hasOverstay || marker.isHighlighted) 9f else 0f,

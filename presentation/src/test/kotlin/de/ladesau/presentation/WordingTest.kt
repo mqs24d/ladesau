@@ -40,6 +40,18 @@ class WordingTest {
         return NearbyStation.of(station, home, ChargingNeed(Power(0), setOf(PlugType.CCS)), now, isFresh = true)!!
     }
 
+    @Test fun `ein Titel wird stufenweise kürzer, Betreiber und Straße bleiben erkennbar`() {
+        fun titles(operator: String, street: String) =
+            Wording.titles(nearby(150 to null).station.copy(operator = Operator(operator), address = Address(street, "", "")))
+        assertEquals(
+            listOf("Aral pulse · Vahrenwalder Straße 194", "Aral pulse · Vahrenwalder Str. 194", "Aral · Vahrenwalder Str. 194"),
+            titles("Aral pulse", "Vahrenwalder Straße 194"),
+        )
+        assertEquals("EWE allein sagt zu wenig", listOf("EWE Go · Schloßstraße 1", "EWE Go · Schloßstr. 1"), titles("EWE Go", "Schloßstraße 1"))
+        assertEquals("nichts zu kürzen", listOf("Allego · Am Markt 2"), titles("Allego", "Am Markt 2"))
+        assertEquals(listOf("Allego"), titles("Allego", ""))
+    }
+
     @Test fun `Ladesau steht am Ladepunkt immer mit Dauer`() {
         assertEquals("🐷 Ladesau seit 1 Std. 50 min", Wording.point(nearby(150 to 110L).points.single()))
         assertEquals("auch wenn daneben etwas frei ist", "🐷 Ladesau seit 1 Std. 50 min", Wording.point(nearby(150 to 110L, 150 to null).points.first()))

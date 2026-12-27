@@ -377,8 +377,8 @@ internal object Framing {
     /** Links, oben, rechts, unten in Pixeln. Oben mehr, denn Markierungen stehen über ihrem Ort. */
     fun padding(width: Int, height: Int, visible: Rect, density: Float): IntArray {
         // Auf kleinen Displays bleibt mindestens die halbe Fläche für die Karte.
-        val side = min(26 * density, visible.width() / 4f)
-        val top = min(56 * density, visible.height() * 0.3f)
+        val side = min(32 * density, visible.width() / 4f)
+        val top = min(68 * density, visible.height() * 0.3f)
         val bottom = min(30 * density, visible.height() * 0.2f)
         return intArrayOf(
             (visible.left + side).toInt(),

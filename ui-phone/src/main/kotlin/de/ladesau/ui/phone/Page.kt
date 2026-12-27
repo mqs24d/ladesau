@@ -1,6 +1,8 @@
 package de.ladesau.ui.phone
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,13 +20,18 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+/** Breiter wären Zeilen auf Tablets mühsam zu lesen. */
+private val READABLE_WIDTH = 640.dp
+
 /**
  * Rahmen jeder Seite, von der es zurückgeht. Die Überschrift gehört in den Inhalt ([Title]): In der Leiste
  * würden lange Stationsnamen und große Schrift abgeschnitten.
+ *
+ * @param isFullWidth für Karten, alles andere bleibt auf breiten Bildschirmen lesbar schmal
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Page(onBack: () -> Unit, content: @Composable (PaddingValues) -> Unit) {
+internal fun Page(onBack: () -> Unit, isFullWidth: Boolean = false, content: @Composable (PaddingValues) -> Unit) {
     val background = MaterialTheme.colorScheme.background
     Scaffold(
         topBar = {
@@ -35,8 +42,9 @@ internal fun Page(onBack: () -> Unit, content: @Composable (PaddingValues) -> Un
             )
         },
         containerColor = background,
-        content = content,
-    )
+    ) { insets ->
+        if (isFullWidth) content(insets) else Box(Modifier.widthIn(max = READABLE_WIDTH)) { content(insets) }
+    }
 }
 
 /** Abstand des Inhalts vom Rand. Oben sorgt schon die Leiste für Luft. */

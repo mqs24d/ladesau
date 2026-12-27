@@ -188,6 +188,12 @@ class CarScreensTest(private val carApi: Int) {
         assertTrue(rows[1].texts[1].toString().contains("längste Belegung 30 min"))
     }
 
+    @Test fun `lange Namen gehen in mehreren Längen an Android Auto, die volle zuerst`() {
+        val title = carContext.titleOf(station("Lange Straße 1", 0.001, PointState.Free))
+        assertEquals("EWE Go · Lange Straße 1", title.toString())
+        assertEquals(if (carApi >= 2) listOf("EWE Go · Lange Str. 1") else emptyList<String>(), title.variants.map { it.toString() })
+    }
+
     @Test fun `automatisches Update lässt Titel und Reihenfolge stehen`() {
         refresh()
         val screen = screen()
