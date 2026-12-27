@@ -55,7 +55,15 @@ data class MapCamera(
 ) : Serializable {
     /** Mitte des Ausschnitts. Über die Datumsgrenze geschoben, zählt die Karte über 180 Grad hinaus. */
     val center: GeoPoint get() = GeoPoint(latitude.coerceIn(-90.0, 90.0), (longitude + 180).mod(360.0) - 180)
+
+    companion object {
+        /** [place] in der Mitte, so nah, dass die Straßen ringsum zu erkennen sind. */
+        fun on(place: GeoPoint): MapCamera = MapCamera(place.latitude, place.longitude, CLOSEST_ZOOM)
+    }
 }
+
+/** Näher fährt die Karte nie von selbst heran. */
+private const val CLOSEST_ZOOM = 15.0
 
 /**
  * Die Karte mit Stationen und eigenem Standort, für Handy und Auto. Kennt nur [MapContent] und holt
@@ -345,7 +353,6 @@ class StationMap(
         const val ICON = "icon"
         const val ORDER = "order"
         const val PATIENCE_MILLIS = 5_000L
-        const val CLOSEST_ZOOM = 15.0
         const val LIGHT_GROUND = 0xFFF2F3F0.toInt()
         const val DARK_GROUND = 0xFF45516E.toInt()
     }

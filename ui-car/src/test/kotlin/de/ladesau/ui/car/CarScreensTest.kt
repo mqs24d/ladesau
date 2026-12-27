@@ -7,6 +7,7 @@ import androidx.car.app.Screen
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
+import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.PlaceListMapTemplate
 import androidx.car.app.model.Row
@@ -134,6 +135,14 @@ class CarScreensTest(private val carApi: Int) {
             (template as PlaceListMapTemplate).itemList
         }
 
+    private fun stationScreen(id: String) = StationScreen(carContext, nearby, tariffs, StationId(id), onMap?.markers.orEmpty()) { onMap = it }
+
+    /** Neben der eigenen Karte steckt der Inhalt in deren Vorlage. */
+    private fun pane(screen: StationScreen): Pane {
+        val template = screen.onGetTemplate()
+        return ((if (hasOwnMap) (template as MapWithContentTemplate).contentTemplate else template) as PaneTemplate).pane
+    }
+
     /** Drückt „Aktualisieren", so wie es die jeweilige Vorlage anbietet, und wartet auf die neue Liste. */
     private fun pressRefresh(screen: NearbyScreen) {
         val template = screen.onGetTemplate()
@@ -195,7 +204,7 @@ class CarScreensTest(private val carApi: Int) {
     @Test fun `Detail zeigt Punkte einzeln oder zusammengefasst`() {
         stations = listOf(station("klein", 0.01, PointState.Free), station("groß", 0.02, *Array(8) { PointState.Occupied(OccupiedReason.BLOCKED) }))
         refresh()
-        fun titlesOf(id: String) = (StationScreen(carContext, nearby, tariffs, StationId(id)).onGetTemplate() as PaneTemplate).pane.rows.map { it.title.toString() }
+        fun titlesOf(id: String) = pane(stationScreen(id)).rows.map { it.title.toString() }
         assertEquals(listOf("Punkt 1"), titlesOf("klein"))
         assertEquals(listOf("Belegung", "Belegt seit", "Leistung"), titlesOf("groß"))
     }
@@ -230,11 +239,15 @@ class CarScreensTest(private val carApi: Int) {
             station("groß", 0.02, *Array(8) { charging }).since(110, 70, 34, 6, 6, 6, 6, 6),
         )
         refresh()
-        fun rowsOf(id: String) = (StationScreen(carContext, nearby, tariffs, StationId(id)).onGetTemplate() as PaneTemplate).pane.rows
+        fun rowsOf(id: String) = pane(stationScreen(id)).rows
         assertEquals(listOf("Punkt 1", "Punkt 2"), rowsOf("klein").map { it.title.toString() })
-        assertTrue(texts(rowsOf("klein")[0])[0].startsWith("🐷 Ladesau seit 1 Std. 50 min"))
+        val short = "🐷 1 Std. 50 min"
+        val long = "🐷 Ladesau seit 1 Std. 50 min"
+        assertTrue(texts(rowsOf("klein")[0])[0].startsWith(if (hasOwnMap) short else long))
         assertEquals(listOf("Belegung", "Belegt seit", "Leistung"), rowsOf("groß").map { it.title.toString() })
-        assertTrue(texts(rowsOf("groß")[1])[0].startsWith("🐷 Ladesau seit 1 Std. 50 min, 1 Std. 10 min · 34 min"))
+        val occupiedFor = texts(rowsOf("groß")[1])
+        if (hasOwnMap) assertEquals(short, occupiedFor.first())
+        assertTrue(occupiedFor.last().startsWith("$long, 1 Std. 10 min · 34 min"))
     }
 
     /** Zweite Textzeile, wie sie im Auto steht: vorn die Entfernung, von Android Auto eingesetzt. */
@@ -248,7 +261,7 @@ class CarScreensTest(private val carApi: Int) {
         choose()
         refresh()
         assertTrue(texts(rows(screen()).single())[1].endsWith(" · 150 kW"))
-        val pane = (StationScreen(carContext, nearby, tariffs, StationId("a")).onGetTemplate() as PaneTemplate).pane
+        val pane = pane(stationScreen("a"))
         assertEquals(listOf("Punkt 1"), pane.rows.map { it.title.toString() })
     }
 
@@ -404,7 +417,89 @@ class CarScreensTest(private val carApi: Int) {
         assertEquals(listOf("bis 150 kW", "0,52 €/kWh · Nord"), tight.last().texts)
         // Baut auch als echte Vorlage: Android Auto prüft Zeilen und Texte beim Zusammensetzen.
         rowsOf(3, "DE*XYZ")
-        assertTrue(StationScreen(carContext, nearby, tariffs, StationId("s")).onGetTemplate() is PaneTemplate)
+        assertTrue(pane(stationScreen("s")).rows.isNotEmpty())
+    }
+
+    @Test fun `neben der Karte stehen Status und Vorbehalt im Detail so weit vorn, dass sie das Kürzen überstehen`() {
+        fun rowsOf(points: Int, operator: String, limit: Int): List<StationScreen.Line> {
+            stations = listOf(station("s", 0.01, *Array(points) { PointState.Free }).of(operator))
+            refresh()
+            val station = nearby.state.value.overview!!.stations.single()
+            return StationScreen.rows(station, tariffs.state.value.priceAt(station), limit, besideMap = true)
+        }
+        choose("Süd")
+        val withPriceRow = rowsOf(1, "DE*XYZ", limit = 4)
+        assertEquals(listOf("Punkt 1", "Preis"), withPriceRow.map { it.title })
+        assertEquals(listOf("frei", "CCS 150 kW"), withPriceRow.first().texts)
+        assertEquals("evtl. bis 0,89 € Süd, falls Partner", withPriceRow.last().texts.first())
+        assertTrue("Die Zeitgebühr geht nicht verloren", withPriceRow.last().texts.last().startsWith("Zeitgebühr"))
+
+        val priceAtPoint = rowsOf(4, "DE*XYZ", limit = 4)
+        assertEquals("gleiche Titel wie ohne Karte", (1..4).map { "Punkt $it" }, priceAtPoint.map { it.title })
+        assertTrue(priceAtPoint.first().texts[1].startsWith("evtl. bis 0,89 € Süd, falls Partner · CCS 150 kW · Zeitgebühr"))
+
+        val unknown = rowsOf(4, "BNETZA", limit = 4)
+        assertEquals("CCS 150 kW · Preis unbekannt", unknown.first().texts[1])
+        assertEquals("evtl. bis 0,89 € Süd, falls Partner", rowsOf(8, "DE*XYZ", limit = 3).last().texts[1])
+    }
+
+    @Test fun `die Details heben die Station auf der eigenen Karte hervor und zurück gilt wieder die Liste`() {
+        assumeTrue(hasOwnMap)
+        stations = listOf(
+            station("voll", 0.01, PointState.Occupied(OccupiedReason.CHARGING)),
+            station("frei", 0.02, PointState.Free),
+            station("unbekannt", 0.03, PointState.NotReported),
+        )
+        refresh()
+        val list = screen()
+        rows(list)
+        val before = onMap!!
+        assertTrue(before.markers.none { it.isHighlighted })
+
+        val manager = carContext.getCarService(TestScreenManager::class.java)
+        carContext.lifecycleOwner.mRegistry.currentState = Lifecycle.State.RESUMED
+        manager.push(list)
+        rows(list).single { it.title.toString().endsWith("unbekannt") }.onClickDelegate!!.sendClick(object : OnDoneCallback {})
+        val details = manager.top as StationScreen
+        pane(details)
+        val marker = onMap!!.markers.first()
+        assertEquals("unbekannt" to MarkerStatus.UNKNOWN, marker.station.value to marker.status)
+        assertEquals("Nummer der Listenzeile", 3, marker.number)
+        assertEquals("nur sie in der Mitte", listOf(marker.position), onMap!!.focus)
+        assertEquals(listOf("unbekannt"), onMap!!.markers.filter { it.isHighlighted }.map { it.station.value })
+        assertEquals("Die anderen bleiben zu sehen", before.markers.map { it.station }.toSet(), onMap!!.markers.map { it.station }.toSet())
+
+        manager.pop()
+        rows(manager.top as NearbyScreen)
+        assertEquals(before, onMap)
+    }
+
+    @Test fun `eine Aktualisierung in den Details behält die Hervorhebung und zeigt überall den neuen Status`() {
+        assumeTrue(hasOwnMap)
+        refresh()
+        rows(screen())
+        val details = stationScreen("voll")
+        val titles = pane(details).rows.map { it.title.toString() }
+        val focus = onMap!!.focus
+        stations = listOf(station("voll", 0.01, PointState.Free), station("frei", 0.02, PointState.OutOfService))
+        refresh()
+        assertEquals("sonst zählt es als Schritt", titles, pane(details).rows.map { it.title.toString() })
+        assertEquals(focus, onMap!!.focus)
+        assertEquals(listOf("voll" to MarkerStatus.FREE, "frei" to MarkerStatus.OUT_OF_SERVICE), onMap!!.markers.map { it.station.value to it.status })
+        assertEquals(listOf(true, false), onMap!!.markers.map { it.isHighlighted })
+        assertTrue("Dort ist nichts mehr frei", onMap!!.markers.none { it.isRecommended })
+
+        stations = stations.take(1)
+        refresh()
+        pane(details)
+        assertEquals("Was aus den Daten fällt, gilt als unbekannt", MarkerStatus.UNKNOWN, onMap!!.markers.last().status)
+    }
+
+    @Test fun `ohne eigene Karte bleiben die Details eine Seite ohne Karte`() {
+        assumeTrue(!hasOwnMap)
+        refresh()
+        assertTrue(stationScreen("frei").onGetTemplate() is PaneTemplate)
+        assertNull(onMap)
     }
 
     @Test fun `Liste füllt sich auf, wenn der größere Umkreis dazukommt`() {

@@ -31,33 +31,39 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.StationId
+import de.ladesau.domain.rules.NearbyStation
 import de.ladesau.presentation.SearchState
 import de.ladesau.presentation.Wording
 import de.ladesau.ui.map.MapCamera
 import de.ladesau.ui.map.MapContent
 import de.ladesau.ui.map.StationMap
 import de.ladesau.ui.map.focusOn
+import de.ladesau.ui.map.highlighting
 import de.ladesau.ui.map.marker
 
 /**
  * Dieselben Stationen wie in der Liste. Die Empfehlung liegt zuoberst, Stationen ohne bekannten Status
  * liegen unter allen anderen, damit sie keine freie verdecken.
  * Am Suchort bleibt die Karte auch stehen, solange noch nichts gefunden ist. Sonst `null`, bis die erste Lage da ist.
+ *
+ * @param highlighted liegt über allen anderen. Fehlt die Station in der Lage, bleibt sie mit unbekanntem Status stehen.
  */
-internal fun mapContent(state: SearchState): MapContent? {
+internal fun mapContent(state: SearchState, highlighted: NearbyStation? = null): MapContent? {
     val ownPosition = state.ownPosition ?: return null
     val overview = state.nearby.overview
     if (overview == null && state.place == null) return null
     val recommended = overview?.recommendation?.station?.station?.id
     val markers = overview?.stations.orEmpty().sortedWith(compareBy({ it.station.id != recommended }, { !it.availability.isKnown }))
         .map { it.marker(isRecommended = it.station.id == recommended) }
-    return MapContent(
+    val content = MapContent(
         markers = markers,
         ownPosition = ownPosition,
         focus = focusOn(state.place ?: ownPosition, markers),
         takenAt = overview?.takenAt,
         searchPlace = state.place,
     )
+    if (highlighted == null) return content
+    return content.highlighting(markers.find { it.station == highlighted.station.id } ?: highlighted.marker(isCurrent = false))
 }
 
 /** Die Kartenansicht: oben dasselbe wie über der Liste, darunter die Karte. */
@@ -122,6 +128,38 @@ private fun NearbyMap(
     onOpen: (StationId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val map = rememberStationMap(content, camera, onCamera, onOpen)
+    val hasStations = content.markers.isNotEmpty()
+    var framedPlace by remember { mutableStateOf(search.place) }
+    var isFramePending by remember { mutableStateOf(search.place != null && !hasStations) }
+    LaunchedEffect(search.place, hasStations) {
+        if (search.place != framedPlace) {
+            framedPlace = search.place
+            isFramePending = true
+        }
+        if (!isFramePending || (search.place != null && !hasStations)) return@LaunchedEffect
+        isFramePending = false
+        // Hast du inzwischen weitergeschoben, bleibt dein Ausschnitt.
+        val hasMovedOn = search.place != null && camera != null && offersSearch(search, camera)
+        if (!hasMovedOn) map.frame(content.focus)
+    }
+    Box(modifier) {
+        MapSurface(map, content, Modifier.matchParentSize())
+        FilledTonalButton(
+            onClick = { if (search.place != null) onBackToMe() else map.frame(content.focus) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 32.dp),
+        ) { Text(Wording.AROUND_ME) }
+    }
+}
+
+/** @param camera der Ausschnitt zu Beginn, `null`: Die Karte wählt ihn selbst */
+@Composable
+internal fun rememberStationMap(
+    content: MapContent,
+    camera: MapCamera?,
+    onCamera: (MapCamera) -> Unit,
+    onOpen: (StationId) -> Unit,
+): StationMap {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val isDark = isSystemInDarkTheme()
@@ -139,32 +177,18 @@ private fun NearbyMap(
         if (camera != null) map.moveTo(camera) else map.frame(content.focus)
         onDispose { map.close() }
     }
-    val hasStations = content.markers.isNotEmpty()
-    var framedPlace by remember { mutableStateOf(search.place) }
-    var isFramePending by remember { mutableStateOf(search.place != null && !hasStations) }
-    LaunchedEffect(search.place, hasStations) {
-        if (search.place != framedPlace) {
-            framedPlace = search.place
-            isFramePending = true
-        }
-        if (!isFramePending || (search.place != null && !hasStations)) return@LaunchedEffect
-        isFramePending = false
-        // Hast du inzwischen weitergeschoben, bleibt dein Ausschnitt.
-        val hasMovedOn = search.place != null && camera != null && offersSearch(search, camera)
-        if (!hasMovedOn) map.frame(content.focus)
-    }
-    Box(modifier) {
-        AndroidView(
-            factory = { map.view },
-            update = {
-                map.isDark = isDark
-                map.show(content)
-            },
-            modifier = Modifier.matchParentSize().clipToBounds(),
-        )
-        FilledTonalButton(
-            onClick = { if (search.place != null) onBackToMe() else map.frame(content.focus) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 32.dp),
-        ) { Text(Wording.AROUND_ME) }
-    }
+    return map
+}
+
+@Composable
+internal fun MapSurface(map: StationMap, content: MapContent, modifier: Modifier = Modifier) {
+    val isDark = isSystemInDarkTheme()
+    AndroidView(
+        factory = { map.view },
+        update = {
+            map.isDark = isDark
+            map.show(content)
+        },
+        modifier = modifier.clipToBounds(),
+    )
 }
