@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -31,6 +32,7 @@ internal fun StationDetail(
     isElsewhere: Boolean,
     onBack: () -> Unit,
     onNavigate: () -> Unit,
+    onShowOnMap: () -> Unit,
     onTariffs: () -> Unit,
 ) {
     val price = tariffs.priceAt(nearby)
@@ -52,6 +54,7 @@ internal fun StationDetail(
                     Text("${Wording.town(nearby.station)} · ${Wording.distance(nearby.distance)} ${Wording.asTheCrowFlies(isElsewhere)}", color = muted)
                     Text(Wording.availability(nearby.availability), style = MaterialTheme.typography.titleLarge)
                     Button(onClick = onNavigate, modifier = Modifier.fillMaxWidth()) { Text("Navigation starten") }
+                    FilledTonalButton(onClick = onShowOnMap, modifier = Modifier.fillMaxWidth()) { Text("Auf der Karte zeigen") }
                 }
             }
             // Gilt an allen Punkten derselbe Preis, steht er einmal hier, sonst an jedem Punkt.

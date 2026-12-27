@@ -26,6 +26,18 @@ private const val STATIONS_IN_FOCUS = 5
 fun focusOn(center: GeoPoint, markers: List<StationMarker>): List<GeoPoint> =
     listOf(center) + markers.sortedBy { !it.isRecommended }.take(STATIONS_IN_FOCUS).map { it.position }
 
+/**
+ * Dieselbe Karte, wenn es nur um eine Station geht: [marker] liegt hervorgehoben über allen anderen und
+ * steht allein in der Mitte. Seine Nummer behält er, und auch wenn er bisher fehlte, ist er zu sehen.
+ */
+fun MapContent.highlighting(marker: StationMarker): MapContent {
+    val number = marker.number ?: markers.find { it.station == marker.station }?.number
+    return copy(
+        markers = listOf(marker.copy(number = number, isHighlighted = true)) + markers.filter { it.station != marker.station },
+        focus = listOf(marker.position),
+    )
+}
+
 data class StationMarker(
     val station: StationId,
     val position: GeoPoint,
@@ -35,9 +47,11 @@ data class StationMarker(
     val isRecommended: Boolean = false,
     /** Nichts frei und mindestens eine Ladesau. Die Dauer dazu steht in Liste und Details. */
     val hasOverstay: Boolean = false,
+    /** Die Station, um die es gerade geht. Unabhängig von Status und Empfehlung. */
+    val isHighlighted: Boolean = false,
 ) {
     /** Gleicher Name heißt gleiches Bild: Alles, was das Aussehen ändert, muss hier vorkommen. */
-    internal val iconName: String get() = "$status-${number ?: ""}-$isRecommended-$hasOverstay"
+    internal val iconName: String get() = "$status-${number ?: ""}-$isRecommended-$hasOverstay-$isHighlighted"
 }
 
 /** Was eine Markierung über die Station sagt. Jeder Status hat eine eigene Form, nicht nur eine Farbe. */

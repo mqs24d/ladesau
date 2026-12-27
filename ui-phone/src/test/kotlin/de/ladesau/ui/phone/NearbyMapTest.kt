@@ -6,6 +6,7 @@ import de.ladesau.domain.rules.NearbyOverview
 import de.ladesau.presentation.NearbyState
 import de.ladesau.presentation.SearchState
 import de.ladesau.ui.map.MapCamera
+import de.ladesau.ui.map.MarkerStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -53,6 +54,43 @@ class NearbyMapTest {
         assertEquals(home, content.focus.first())
         assertTrue(content.markers.first().position in content.focus)
         assertEquals(6, content.focus.size)
+    }
+
+    @Test fun `die hervorgehobene Station liegt zuoberst, auch ohne bekannten Status`() {
+        val overview = overview(PointState.Free, PointState.NotReported, PointState.OutOfService)
+        val unknown = overview.stations.single { it.station.id.value == "s1" }
+        val content = mapContent(around(overview), unknown)!!
+        assertEquals(listOf("s1", "s0", "s2"), content.markers.map { it.station.value })
+        assertEquals(listOf("s1"), content.markers.filter { it.isHighlighted }.map { it.station.value })
+        assertEquals(MarkerStatus.UNKNOWN, content.markers.first().status)
+        assertTrue("Empfohlen bleibt die andere", content.markers[1].isRecommended)
+    }
+
+    @Test fun `die Hervorhebung zeigt nach einer Aktualisierung den neuen Status`() {
+        val before = overview(PointState.OutOfService).stations.single()
+        val marker = mapContent(around(overview(PointState.Free)), before)!!.markers.single()
+        assertTrue(marker.isHighlighted)
+        assertEquals(MarkerStatus.FREE, marker.status)
+    }
+
+    @Test fun `fehlt die hervorgehobene Station in neuen Daten, bleibt sie ohne Status stehen`() {
+        val gone = overview(PointState.OutOfService, PointState.Free).stations.single { it.station.id.value == "s1" }
+        val content = mapContent(around(overview(PointState.OutOfService)), gone)!!
+        assertEquals(listOf("s1", "s0"), content.markers.map { it.station.value })
+        assertTrue(content.markers.first().isHighlighted)
+        assertEquals("Der alte Status gilt nicht mehr", MarkerStatus.UNKNOWN, content.markers.first().status)
+    }
+
+    @Test fun `die Hervorhebung geht auch am Suchort`() {
+        val place = GeoPoint(52.27, 8.05)
+        val overview = overview(PointState.Free)
+        val content = mapContent(SearchState(place, NearbyState(overview = overview), ownPosition = home), overview.stations.single())!!
+        assertEquals(place, content.searchPlace)
+        assertTrue(content.markers.single().isHighlighted)
+    }
+
+    @Test fun `ohne Hervorhebung ist keine Station hervorgehoben`() {
+        assertTrue(mapContent(around(overview(PointState.Free, PointState.NotReported)))!!.markers.none { it.isHighlighted })
     }
 
     @Test fun `Hier suchen kommt nur, wenn du die Karte selbst verschoben hast`() {
