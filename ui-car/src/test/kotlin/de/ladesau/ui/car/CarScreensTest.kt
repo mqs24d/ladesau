@@ -460,7 +460,7 @@ class CarScreensTest(private val carApi: Int) {
         lastDraw()
         assertEquals("Die nahe Station steht sofort da", 1, lists.first().size)
         assertEquals("nah und einmal aufgefüllt", 2, lists.size)
-        assertEquals(listOf("km2", "km10", "km20", "km5", "km15"), lists.last().map { it.substringAfter("· ") })
+        assertEquals(listOf("km2", "km5", "km10", "km15", "km20"), lists.last().map { it.substringAfter("· ") })
 
         for (minute in 1..3) { driveTo(minute * 2.0); lastDraw() }
         assertEquals("sortiert von allein", 3, lists.size)
@@ -492,8 +492,46 @@ class CarScreensTest(private val carApi: Int) {
         assertEquals("km10", after[0].title.toString().substringAfter("· "))
         assertEquals(before[0].title.toString(), after[0].title.toString())
         assertEquals(texts(before[0]), texts(after[0]))
-        // km 5 ist noch keinen Kilometer entfernt. Unbekanntes vor dir steht hinter Bekanntem vor dir, aber vor allem, was schon hinter dir liegt.
-        assertEquals(listOf(10, 20, 5, 15, 25, 2), after.map(::kilometre))
+        // km 5 ist noch keinen Kilometer entfernt, zählt also nicht als vorbei. Nur km 2 liegt schon hinter dir.
+        assertEquals(listOf(10, 5, 15, 20, 25, 2), after.map(::kilometre))
+    }
+
+    private fun shownIds(screen: NearbyScreen) = titles(screen).map { it.substringAfter("· ") }
+
+    @Test fun `im Auto verdrängen Stationen ohne Status höchstens zwei andere`() {
+        stations = (1..20).map { station("frei$it", 0.02 + it * 0.001, PointState.Free) }
+        register = (1..5).map { station("register$it", it * 0.002, PointState.NotReported) }
+        refresh()
+        val shown = shownIds(screen())
+        assertEquals("die Empfehlung bleibt oben", "frei1", shown.first())
+        assertEquals("die nächsten zwei, nach Entfernung", listOf("register1", "register2"), shown.slice(1..2))
+        assertTrue(shown.drop(3).isNotEmpty() && shown.drop(3).all { it.startsWith("frei") })
+    }
+
+    @Test fun `was sonst leer bliebe, füllen Stationen ohne Status auf`() {
+        stations = listOf(station("frei", 0.02, PointState.Free))
+        register = (1..4).map { station("register$it", it * 0.002, PointState.NotReported) }
+        refresh()
+        assertEquals(listOf("frei", "register1", "register2", "register3", "register4"), shownIds(screen()))
+    }
+
+    @Test fun `eine nahe Registerstation kommt auch in eine volle Liste und kostet dabei keine zusätzliche Sortierung`() {
+        stations = (1..20).map { station("km$it", it / KM_PER_DEGREE, PointState.Free) }
+            .map { it.copy(address = it.address.copy(street = it.id.value)) }
+        register = listOf(station("nebenan", 0.001, PointState.NotReported))
+        val screen = screen()
+        val lists = recordLists(screen)
+        driveTo(0.0)
+        lastDraw()
+        assertEquals(listOf("km1", "nebenan"), lists.last().take(2).map { it.substringAfter("· ") })
+        assertEquals("nah und einmal aufgefüllt", 2, lists.size)
+        // Danach springt im Stand nichts mehr, auch wenn das Register noch wächst.
+        register = register + station("später", 0.002, PointState.NotReported)
+        driveTo(0.0)
+        lastDraw()
+        assertEquals(2, lists.size)
+        for (minute in 1..45) { driveTo(minute * 2.0); lastDraw() }
+        assertEquals("bleibt unter der Schrittgrenze", 3, lists.size)
     }
 
     @Test fun `die eigene Karte zeigt jede Zeile mit derselben Nummer, am selben Ort und mit demselben Status`() {

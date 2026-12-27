@@ -40,7 +40,8 @@ import de.ladesau.ui.map.focusOn
 import de.ladesau.ui.map.marker
 
 /**
- * Dieselben Stationen in derselben Reihenfolge wie in der Liste, die Empfehlung zuerst.
+ * Dieselben Stationen wie in der Liste. Die Empfehlung liegt zuoberst, Stationen ohne bekannten Status
+ * liegen unter allen anderen, damit sie keine freie verdecken.
  * Am Suchort bleibt die Karte auch stehen, solange noch nichts gefunden ist. Sonst `null`, bis die erste Lage da ist.
  */
 internal fun mapContent(state: SearchState): MapContent? {
@@ -48,7 +49,7 @@ internal fun mapContent(state: SearchState): MapContent? {
     val overview = state.nearby.overview
     if (overview == null && state.place == null) return null
     val recommended = overview?.recommendation?.station?.station?.id
-    val markers = overview?.stations.orEmpty().sortedBy { it.station.id != recommended }
+    val markers = overview?.stations.orEmpty().sortedWith(compareBy({ it.station.id != recommended }, { !it.availability.isKnown }))
         .map { it.marker(isRecommended = it.station.id == recommended) }
     return MapContent(
         markers = markers,

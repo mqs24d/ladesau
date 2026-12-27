@@ -57,14 +57,14 @@ class NearbyOverviewTest {
         assertEquals(PointAssessment.Occupied.Normal(OccupiedReason.CHARGING, Duration.ofMinutes(70)), old.points.single().assessment)
     }
 
-    @Test fun `ohne bekannten Status hinter allen anderen und nie empfohlen`() {
+    @Test fun `ohne bekannten Status nach Entfernung eingeordnet und nie empfohlen`() {
         val result = overview(
             station("register nah", point("A", PointState.NotReported), operator = "Pfalzwerke AG", metersNorth = 100.0),
-            station("register weit", point("B", PointState.NotReported), operator = "Pfalzwerke AG", metersNorth = 400.0),
+            station("register weit", point("B", PointState.NotReported), operator = "Pfalzwerke AG", metersNorth = 1_500.0),
             station("defekt", point("C", PointState.OutOfService), metersNorth = 2_000.0),
             station("voll", point("D", CHARGING, minutesAgo(5)), metersNorth = 1_000.0),
         )
-        assertEquals(listOf("voll", "defekt", "register nah", "register weit"), result.stations.map { it.station.id.value })
+        assertEquals(listOf("register nah", "voll", "register weit", "defekt"), result.stations.map { it.station.id.value })
         assertNull(result.recommendation)
     }
 }
