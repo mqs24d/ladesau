@@ -67,4 +67,20 @@ class NearbyOverviewTest {
         assertEquals(listOf("register nah", "voll", "register weit", "defekt"), result.stations.map { it.station.id.value })
         assertNull(result.recommendation)
     }
+
+    @Test fun `die Leistung zählt nur über Stecker, die du nutzen kannst`() {
+        val both = point("A", kilowatts = 50).let {
+            it.copy(connectors = it.connectors + Connector(PlugType.CHADEMO, Power.kilowatts(100)))
+        }
+        val nearby = NearbyStation.of(station("1", both), HOME, ChargingNeed.DEFAULT, NOW, isFresh = true)!!
+        assertEquals(Power.kilowatts(50), nearby.maxPower)
+    }
+
+    @Test fun `ohne Nachricht von der Station gilt kein früherer Status mehr`() {
+        val nearby = NearbyStation.of(station("1", point("A"), point("B", CHARGING, minutesAgo(100))), HOME, ChargingNeed.DEFAULT, NOW, isFresh = true)!!
+        val unknown = nearby.withUnknownStatus()
+        assertEquals(Availability(free = 0, occupied = 0, outOfService = 0, unclear = 2), unknown.availability)
+        assertNull(unknown.longestOverstay)
+        assertEquals(nearby.maxPower, unknown.maxPower)
+    }
 }

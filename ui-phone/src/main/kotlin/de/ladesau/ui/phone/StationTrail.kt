@@ -10,15 +10,17 @@ import java.io.Serializable
  * Schritt rückwärts. Ist er leer, sind wieder Liste oder Karte zu sehen.
  */
 internal data class StationTrail(private val stops: List<Stop> = emptyList()) : Serializable {
-    sealed interface Stop : Serializable
+    sealed interface Stop : Serializable {
+        val id: StationId
+    }
 
     data class Details(private val station: String) : Stop {
-        val id: StationId get() = StationId(station)
+        override val id: StationId get() = StationId(station)
     }
 
     /** Die Station auf der Karte. Der Ausschnitt gehört nur hierher, der von der Karte aller Stationen bleibt unberührt. */
     data class OnMap(private val station: String, val camera: MapCamera) : Stop {
-        val id: StationId get() = StationId(station)
+        override val id: StationId get() = StationId(station)
     }
 
     val current: Stop? get() = stops.lastOrNull()

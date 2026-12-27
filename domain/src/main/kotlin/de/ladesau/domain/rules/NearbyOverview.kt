@@ -22,6 +22,8 @@ public data class NearbyOverview(
     val recommendation: Recommendation?,
     val coveredArea: SearchArea,
     val takenAt: Instant,
+    /** Danach ist entschieden, welche Ladepunkte passen. */
+    val need: ChargingNeed,
     val operatorFilter: OperatorFilter,
     /** Alle Betreiber mit passenden Stationen, auch die gerade ausgefilterten: Daraus wählst du. */
     val operators: List<OperatorInReach>,
@@ -54,6 +56,7 @@ public data class NearbyOverview(
                 recommendation = if (isFresh) recommend(stations, preferredOperators) else null,
                 coveredArea = snapshot.coveredArea,
                 takenAt = snapshot.takenAt,
+                need = need,
                 operatorFilter = operatorFilter,
                 operators = OperatorInReach.of(suitable),
                 preferredOperators = preferredOperators,
@@ -69,27 +72,38 @@ public data class NearbyStation(
     val points: List<AssessedPoint>,
 ) {
     val availability: Availability = Availability.of(points.map { it.assessment })
-    val maxPower: Power = points.mapNotNull { it.point.maxPower }.max()
+    val maxPower: Power = points.maxOf { it.power }
 
     /** Dauer der längsten Ladesau, wenn sie stört: Solange ein passender Platz frei ist, `null`. */
     val longestOverstay: Duration? =
         if (availability.free > 0) null else points.mapNotNull { (it.assessment as? PointAssessment.Occupied.Overstay)?.elapsed }.maxOrNull()
 
+    /** Dieselbe Station, wenn wir nichts mehr von ihr hören: Was zuletzt gemeldet war, gilt nicht mehr. */
+    public fun withUnknownStatus(): NearbyStation =
+        copy(points = points.map { it.copy(assessment = PointAssessment.Unclear(implausiblyOccupiedFor = null)) })
+
     public companion object {
         /** `null`, wenn die Station keinen passenden Ladepunkt hat. */
         public fun of(station: Station, position: GeoPoint, need: ChargingNeed, now: Instant, isFresh: Boolean): NearbyStation? {
-            val suitable = station.chargePoints.filter(need::isMetBy)
-            if (suitable.isEmpty()) return null
+            val points = station.chargePoints.mapNotNull { point ->
+                need.powerAt(point)?.let { AssessedPoint(point, point.assess(now, isFresh), it) }
+            }
+            if (points.isEmpty()) return null
             return NearbyStation(
                 station = station,
                 distance = position.distanceTo(station.position),
-                points = suitable.map { AssessedPoint(it, it.assess(now, isFresh)) },
+                points = points,
             )
         }
     }
 }
 
-public data class AssessedPoint(val point: ChargePoint, val assessment: PointAssessment)
+public data class AssessedPoint(
+    val point: ChargePoint,
+    val assessment: PointAssessment,
+    /** Höchste Leistung über die Stecker, die du nutzen kannst. */
+    val power: Power,
+)
 
 /** Belegung einer Station, gezählt über passende Ladepunkte. */
 public data class Availability(val free: Int, val occupied: Int, val outOfService: Int, val unclear: Int) {

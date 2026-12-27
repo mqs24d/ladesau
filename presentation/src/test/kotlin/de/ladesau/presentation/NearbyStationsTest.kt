@@ -238,4 +238,23 @@ class NearbyStationsTest {
         assertTrue(nearby.state.value.overview!!.stations.isEmpty())
         assertEquals(setOf("EnBW"), nearby.state.value.operatorFilter.names)
     }
+
+    @Test fun `nach einer Pause fällt die alte Empfehlung weg, bevor neue Daten da sind`() = runTest {
+        nearby.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power(0)))
+        nearby.refresh()
+        assertNotNull(nearby.state.value.overview!!.recommendation)
+        now = now.plusSeconds(3_600)
+        val waiting = CompletableDeferred<Unit>()
+        gate = waiting
+        val before = calls
+        val refreshing = launch { nearby.refresh() }
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (calls == before) delay(5) } }
+        val meanwhile = nearby.state.value
+        assertTrue(meanwhile.isRefreshing)
+        assertEquals("die Station bleibt zu sehen", 1, meanwhile.overview!!.stations.size)
+        assertNull(meanwhile.overview.recommendation)
+        waiting.complete(Unit)
+        refreshing.join()
+        assertNotNull(nearby.state.value.overview!!.recommendation)
+    }
 }
