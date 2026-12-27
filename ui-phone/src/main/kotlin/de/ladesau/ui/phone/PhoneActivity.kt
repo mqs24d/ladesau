@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,7 +67,11 @@ class PhoneActivity : ComponentActivity() {
                 val askForLocation = rememberLauncherForActivityResult(RequestMultiplePermissions()) { refresh() }
 
                 val stop = trail.current
-                val open = (stop as? StationTrail.Details)?.let { details -> state.overview?.stations?.find { it.station.id == details.id } }
+                val station = rememberStation(stop?.id, state)
+                // Der Umkreis ist da, die Station aber nicht, und wir kennen sie auch nicht von vorhin: Der Schritt führt ins Leere.
+                val isLost = stop != null && station == null && state.overview != null && !state.isRefreshing
+                LaunchedEffect(isLost, stop) { if (isLost) trail = trail.back() }
+                val open = station.takeIf { stop is StationTrail.Details }
                 if (isChoosingTariffs) {
                     BackHandler { isChoosingTariffs = false }
                     TariffChoice(tariffs, myTariffs::choose, onBack = { isChoosingTariffs = false })
@@ -82,7 +87,7 @@ class PhoneActivity : ComponentActivity() {
                 } else if (stop is StationTrail.OnMap) {
                     BackHandler { trail = trail.back() }
                     StationOnMapPage(
-                        found, stop.id, stop.camera, onCamera = { trail = trail.moveCamera(it) }, onOpen = { trail = trail.open(it) },
+                        found, station, stop.camera, onCamera = { trail = trail.moveCamera(it) }, onOpen = { trail = trail.open(it) },
                         onBack = { trail = trail.back() },
                     )
                 } else if (open != null) {

@@ -13,14 +13,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ladesau.domain.model.StationId
+import de.ladesau.domain.rules.NearbyStation
+import de.ladesau.presentation.NearbyState
 import de.ladesau.presentation.SearchState
 import de.ladesau.presentation.Wording
 import de.ladesau.ui.map.MapCamera
@@ -32,25 +31,20 @@ import de.ladesau.ui.map.MapCamera
 @Composable
 internal fun StationOnMapPage(
     search: SearchState,
-    id: StationId,
+    station: NearbyStation?,
     camera: MapCamera,
     onCamera: (MapCamera) -> Unit,
     onOpen: (StationId) -> Unit,
     onBack: () -> Unit,
 ) {
-    val current = search.nearby.overview?.stations?.find { it.station.id == id }
-    // Fehlt die Station nach einer Aktualisierung, verschwindet sie dir hier nicht unter den Augen.
-    var lastSeen by remember(id) { mutableStateOf(current) }
-    SideEffect { if (current != null) lastSeen = current }
-    val shown = current ?: lastSeen
-    val content = remember(search.nearby.overview, search.place, search.ownPosition, shown) { mapContent(search, shown) }
+    val content = remember(search.nearby.overview, search.place, search.ownPosition, station) { mapContent(search, station) }
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("Zurück") }
-                if (shown != null) {
-                    Text(Wording.title(shown.station), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(if (current != null) Wording.availability(current.availability) else "Status unbekannt")
+                if (station != null) {
+                    Text(Wording.title(station.station), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(Wording.availability(station.availability))
                 }
                 if (content == null) CircularProgressIndicator(Modifier.padding(16.dp))
             }
@@ -59,4 +53,19 @@ internal fun StationOnMapPage(
             }
         }
     }
+}
+
+/**
+ * Die Station mit der Kennung [id]. Fehlt sie nach einer Aktualisierung, verschwindet sie dir nicht unter den
+ * Augen, sondern bleibt mit unbekanntem Status. `null`, wenn sie noch nie zu sehen war.
+ */
+@Composable
+internal fun rememberStation(id: StationId?, state: NearbyState): NearbyStation? {
+    // Alle Stationen auf deinem Weg, denn „Zurück" führt auch zu früheren.
+    val lastSeen = remember { mutableMapOf<StationId, NearbyStation>() }
+    val current = state.overview?.stations?.find { it.station.id == id }
+    SideEffect {
+        if (id == null) lastSeen.clear() else if (current != null) lastSeen[id] = current
+    }
+    return current ?: lastSeen[id]?.withUnknownStatus()
 }

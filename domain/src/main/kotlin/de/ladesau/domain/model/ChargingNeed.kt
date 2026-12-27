@@ -6,9 +6,14 @@ public data class ChargingNeed(
     /** Stecker, die dein Auto nutzen kann. */
     val plugs: Set<PlugType>,
 ) {
-    /** Leistung und Stecker müssen am selben Anschluss zusammenkommen. */
-    public fun isMetBy(point: ChargePoint): Boolean =
-        point.connectors.any { it.plug in plugs && it.maxPower >= minPower }
+    public fun isMetBy(point: ChargePoint): Boolean = powerAt(point) != null
+
+    /**
+     * Die höchste Leistung, die du dort nutzen kannst, `null` wenn der Ladepunkt nicht passt.
+     * Leistung und Stecker müssen am selben Anschluss zusammenkommen, andere Stecker zählen nicht.
+     */
+    public fun powerAt(point: ChargePoint): Power? =
+        point.connectors.filter { it.plug in plugs && it.maxPower >= minPower }.maxOfOrNull { it.maxPower }
 
     public companion object {
         /** Schnellladen mit den in Europa üblichen Steckern. */

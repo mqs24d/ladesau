@@ -72,6 +72,8 @@ public class NearbyStations(
         try {
             loadOperatorFilter()
             loadPreferredOperators()
+            // Nach einer Pause ist der letzte Stand alt. Er bleibt zu sehen, aber nicht mit der Empfehlung von damals.
+            if (lastSighting != null) showAssessment { it }
             val problem = load()
             showAssessment { it.copy(problem = problem) }
             // Erst wenn die Live-Daten zu sehen sind: Auf das Register soll niemand warten.

@@ -780,4 +780,39 @@ class CarScreensTest(private val carApi: Int) {
         @ParameterizedRobolectricTestRunner.Parameters(name = "Car-API {0}")
         fun carApis() = listOf(6, 7)
     }
+
+    @Test fun `Filter lockern am Handy holt nahe Stationen sofort in die volle Liste`() {
+        freeAt(1..12, preferred = (7..12).toSet())
+        nearby.changeOperatorFilter(OperatorFilter(setOf("Muster")))
+        refresh()
+        val screen = screen(refreshIsFree = true)
+        assertEquals(7, kilometre(rows(screen)[0]))
+        nearby.changeOperatorFilter(OperatorFilter.ALL)
+        assertEquals(1, kilometre(rows(screen)[0]))
+        assertEquals("Hinfahren · 1 frei", texts(rows(screen)[0])[0])
+    }
+
+    @Test fun `weniger Leistung am Handy ordnet die Liste im Auto neu`() {
+        freeAt(1..12, preferred = emptySet())
+        stations = stations.mapIndexed { i, it -> if (i < 6) it.withPower(50) else it }
+        nearby.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power.kilowatts(150)))
+        refresh()
+        val screen = screen(refreshIsFree = true)
+        assertEquals(7, kilometre(rows(screen)[0]))
+        nearby.changeNeed(ChargingNeed.DEFAULT)
+        assertEquals(1, kilometre(rows(screen)[0]))
+    }
+
+    private fun Station.withPower(kilowatts: Int) =
+        copy(chargePoints = chargePoints.map { it.copy(connectors = listOf(Connector(PlugType.CCS, Power.kilowatts(kilowatts)))) })
+
+    @Test fun `liegt die Empfehlung hinter dir, gilt sie für die nächste freie vor dir`() {
+        freeAt(listOf(1, 8), preferred = emptySet())
+        val screen = screen(refreshIsFree = true)
+        listOf(0.0, 1.2, 2.5).forEach { driveTo(it); rows(screen) }
+        val rows = rows(screen)
+        assertEquals(listOf(8, 1), rows.map(::kilometre))
+        assertEquals("Hinfahren · 1 frei", texts(rows[0])[0])
+        assertFalse("Hinfahren" in texts(rows[1])[0])
+    }
 }
