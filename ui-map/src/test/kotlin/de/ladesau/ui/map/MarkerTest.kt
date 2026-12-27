@@ -64,9 +64,44 @@ class MarkerTest {
         assertNotEquals(0, Color.alpha(after.getPixel(after.width - 1 - shift / 2, down)))
     }
 
+    @Test fun `die hervorgehobene Station fällt auch ohne Farbe auf, bei jedem Status und neben der Empfehlung`() {
+        for (status in MarkerStatus.entries) for (recommended in listOf(true, false)) {
+            val plain = marker(status).copy(isRecommended = recommended)
+            val before = MarkerIcon.pin(context, plain)
+            val after = MarkerIcon.pin(context, plain.copy(isHighlighted = true))
+            assertTrue("$status", after.width > before.width && after.height > before.height)
+            // Der Hof reicht rundum über die Form hinaus: links, rechts und oben in der Mitte.
+            val density = context.resources.displayMetrics.density
+            val middle = after.width / 2
+            val inHalo = (4 * density).toInt()
+            for ((x, y) in listOf(inHalo to middle, after.width - inHalo to middle, middle to inHalo)) {
+                assertEquals("$status bei $x/$y", 0xFFFFC400.toInt(), after.getPixel(x, y))
+            }
+            // Die Spitze ragt unten in der Mitte heraus, sonst wäre der Ort nicht zu erkennen.
+            assertNotEquals("$status", 0xFFFFC400.toInt(), after.getPixel(middle, after.height - (4 * density).toInt()))
+            assertEquals("$status", 255, Color.alpha(after.getPixel(middle, after.height - (4 * density).toInt())))
+        }
+    }
+
+    @Test fun `Hervorheben behält Nummer und andere Markierungen und stellt die Station in die Mitte`() {
+        val other = marker(MarkerStatus.FREE, 1).copy(station = StationId("b"))
+        val content = MapContent(listOf(other, marker(MarkerStatus.OCCUPIED, 2)), GeoPoint(53.0, 8.0), focus = emptyList(), takenAt = null)
+        val shown = content.highlighting(marker(MarkerStatus.UNKNOWN))
+        assertEquals(listOf(marker(MarkerStatus.UNKNOWN, 2).copy(isHighlighted = true), other), shown.markers)
+        assertEquals(listOf(GeoPoint(53.14, 8.21)), shown.focus)
+    }
+
+    @Test fun `der Ausschnitt für eine Station hat sie in der Mitte und gilt nicht als selbst gewählt`() {
+        val camera = MapCamera.on(GeoPoint(53.25, 8.5))
+        assertEquals(GeoPoint(53.25, 8.5), camera.center)
+        assertEquals(false, camera.isByHand)
+    }
+
     @Test fun `ein Bildname gehört zu genau einem Aussehen`() {
         val markers = MarkerStatus.entries.flatMap { status -> listOf(null, 1, 2).flatMap { number -> listOf(true, false).flatMap { recommended ->
-            listOf(true, false).map { marker(status, number).copy(isRecommended = recommended, hasOverstay = it) }
+            listOf(true, false).flatMap { overstay -> listOf(true, false).map { highlighted ->
+                marker(status, number).copy(isRecommended = recommended, hasOverstay = overstay, isHighlighted = highlighted)
+            } }
         } } }
         assertEquals(markers.size, markers.map { it.iconName }.toSet().size)
     }

@@ -86,7 +86,8 @@ internal class NearbyScreen(
         val arrangement = order.arrange(overview, position, rowLimit(), refreshIsFree(), isComplete)
         val lines = arrangement.rows.mapIndexed { index, station -> line(index, station, arrangement) }
         val items = ItemList.Builder().setNoItemsMessage(Wording.nothingFound(overview))
-        lines.forEach { items.addItem(row(it)) }
+        val markers = lines.map { it.marker }
+        lines.forEach { items.addItem(row(it, markers)) }
         if (!carContext.allowsOwnMap()) {
             return PlaceListMapTemplate.Builder()
                 .setTitle(TITLE)
@@ -100,7 +101,7 @@ internal class NearbyScreen(
         val inReach = lines.filter { it.station.station.id !in arrangement.outOfReach }
         showOnMap(
             MapContent(
-                markers = lines.map { it.marker },
+                markers = markers,
                 ownPosition = position,
                 focus = focusOn(position, inReach.map { it.marker }),
                 takenAt = overview.takenAt,
@@ -144,7 +145,7 @@ internal class NearbyScreen(
     }
 
     /** Der Titel hängt nur von der Station ab, denn neue Titel können als Schritt zählen. */
-    private fun row(line: Line): Row {
+    private fun row(line: Line, markers: List<StationMarker>): Row {
         val station = line.station
         val overstay = station.longestOverstay.takeIf { line.isCurrent }
         // Eine Zeile fasst neben der Karte nur rund 17 Zeichen. Während der Fahrt wird jeder Text nach einer Zeile gekürzt.
@@ -153,7 +154,7 @@ internal class NearbyScreen(
             .addText(overstay?.let(Wording::overstayShort) ?: line.status)
             .addText(details(line, hasOverstay = overstay != null))
             .setBrowsable(true)
-            .setOnClickListener { screenManager.push(StationScreen(carContext, nearby, tariffs, station.station.id)) }
+            .setOnClickListener { screenManager.push(StationScreen(carContext, nearby, tariffs, station.station.id, markers, showOnMap)) }
         if (carContext.allowsOwnMap()) {
             val icon = IconCompat.createWithBitmap(MarkerIcon.badge(carContext, line.marker))
             row.setImage(CarIcon.Builder(icon).build(), Row.IMAGE_TYPE_SMALL)

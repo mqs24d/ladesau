@@ -43,6 +43,7 @@ Operator                Station                   ChargePoint             Connec
 | Station in der Nähe | `NearbyStation` | Station mit Entfernung und nur den passenden Ladepunkten |
 | Lage im Umkreis | `NearbyOverview` | alle Stationen in der Nähe und höchstens eine Empfehlung |
 | Suchort | `SearchState.place` | Stelle, die du auf der Karte wählst, um dort statt um dich herum zu suchen. Entfernungen und Empfehlung gelten dann ab dort. |
+| hervorgehobene Station | `StationMarker.isHighlighted` | Die Station, um die es auf der Karte gerade geht: am Handy die, die du dir aus den Details zeigen lässt, im Auto die mit den geöffneten Details. Hat nichts mit der Empfehlung zu tun. |
 | Betreiberfilter | `OperatorFilter` | Nur Stationen dieser Betreiber willst du sehen. Eine Vorliebe, deshalb getrennt vom Ladebedarf, der beschreibt, was ein Ladepunkt können muss. |
 | Ladesau 🐷 | `PointAssessment.Occupied.Overstay` | Belegung an einem Schnelllader, die deutlich länger dauert, als das Laden dort brauchen sollte. Gemeint ist die Belegung, nicht die Person. „Overstay" ist das übliche englische Wort für zu langes Stehen an der Säule. |
 
@@ -154,6 +155,9 @@ Operator                Station                   ChargePoint             Connec
 - **Karte zeigt die Liste:** Beide Karten bekommen einen `MapContent` aus derselben Lage wie die Liste und holen selbst keine Stationen. Im Auto tragen Zeile und Markierung dieselbe Nummer. Der eigene Standort ist der, auf den sich die Entfernungen beziehen, er springt also mit jedem Abruf weiter.
 - **Status hat eine Form:** frei = voller Kreis, belegt = Quadrat, außer Betrieb = Raute, unbekannt = hohler, gestrichelter Kreis (`MarkerStatus`). Farbe kommt nur dazu.
 - **Ausschnitt der Karte:** Von selbst zeigt sie dich oder den Suchort, die Empfehlung und insgesamt höchstens fünf Stationen (`focusOn`). Mehr lägen in dichten Gegenden übereinander. Geladen wird die Karte erst, wenn dieser Ausschnitt feststeht, bis dahin steht ein leerer Grund.
+- **Eine Station auf der Karte zeigen:** Die Station steht in der Mitte und trägt einen gelben Hof, unabhängig von Status und Empfehlung (`highlighting`).
+- **Station auf der Karte am Handy:** aus den Details über „Auf der Karte zeigen" (`StationOnMapPage`). Filter und „Hier suchen" fehlen dort, und der Ausschnitt gehört nur zu dieser Ansicht: Die Karte aller Stationen bleibt, wie du sie verlassen hast. Fällt die Station aus den Daten, bleibt sie mit unbekanntem Status stehen. „Zurück" geht den Weg über Details und Karten Schritt für Schritt rückwärts (`StationTrail`), die Liste steht danach an der alten Stelle.
+- **Station auf der Karte im Auto:** Ab Car-API 7 stehen die Details neben unserer Karte, die Station ist dort sofort hervorgehoben. Eine eigene Schaltfläche mit eigenem Bildschirm wäre ein Schritt mehr, und nach Meldung, Liste, zwei Umsortierungen und Details ist keiner übrig. Neben der Karte ist wenig Platz: Dauer der Ladesau, Vorbehalt und Preis stehen deshalb vorn im Text (`StationScreen.rows`). Mit Googles Listenkarte bleiben die Details ohne Karte.
 - **Karte im Auto ab Car-API 7:** `MapWithContentTemplate` mit unserer Karte neben der Liste. Ältere Versionen zeigen Googles Listenkarte (`PlaceListMapTemplate`) mit denselben Zeilen.
 - **Karte ohne Netz:** Lädt der Kartenstil nicht binnen fünf Sekunden, stehen die Markierungen auf leerem Grund. Der nächste neue Datenstand löst einen neuen Versuch aus.
 - **Sprache:** Code auf Englisch, Kommentare, Tests und Oberfläche auf Deutsch.

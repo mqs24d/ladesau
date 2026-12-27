@@ -19,7 +19,13 @@ import androidx.core.graphics.withRotation
 object MarkerIcon {
     /** Für die Karte: mit Spitze, die unten in der Bildmitte auf den Ort zeigt. */
     fun pin(context: Context, marker: StationMarker): Bitmap =
-        draw(context, marker, size = if (marker.isRecommended) 42f else 32f, tip = 7f, overhang = if (marker.hasOverstay) 9f else 0f)
+        draw(
+            context, marker,
+            size = if (marker.isRecommended || marker.isHighlighted) 42f else 32f,
+            // Länger, damit die Spitze unter dem Hof hervorschaut.
+            tip = if (marker.isHighlighted) 14f else 7f,
+            overhang = if (marker.hasOverstay || marker.isHighlighted) 9f else 0f,
+        )
 
     /** Für eine Listenzeile, damit sie zur Markierung auf der Karte passt. Ohne Schwein, das steht samt Dauer im Text daneben. */
     fun badge(context: Context, marker: StationMarker): Bitmap = draw(context, marker, size = 88f, tip = 0f)
@@ -43,13 +49,18 @@ object MarkerIcon {
         }
     }
 
-    /** @param overhang Platz für das Schwein, links und rechts gleich viel, damit die Spitze in der Mitte bleibt */
+    /** @param overhang Platz für Schwein und Hof, links und rechts gleich viel, damit die Spitze in der Mitte bleibt */
     private fun draw(context: Context, marker: StationMarker, size: Float, tip: Float, overhang: Float = 0f): Bitmap =
         canvas(context, size + 2 * overhang, size + tip + overhang) {
             translate(overhang, overhang)
             val look = Look.of(marker.status)
             val center = size / 2
             val edge = if (marker.isRecommended) BLUE else look.edge
+            // Rund um jede Form gleich, damit die Hervorhebung nicht wie ein Status aussieht.
+            if (marker.isHighlighted && overhang > 0) {
+                drawCircle(center, center, center + overhang - 1f, fill(DARK))
+                drawCircle(center, center, center + overhang - 2.5f, fill(YELLOW))
+            }
             if (tip > 0) {
                 val path = Path().apply {
                     moveTo(center - tip, size - tip / 2)
@@ -81,7 +92,7 @@ object MarkerIcon {
                 marker.status == MarkerStatus.FREE -> check(center, size, look.ink)
                 else -> label(look.sign, center, size * 0.55f, look.ink)
             }
-            if (overhang > 0) pig(size - 1f, 1f)
+            if (marker.hasOverstay && overhang > 0) pig(size - 1f, 1f)
         }
 
     private class Look(@ColorInt val body: Int, @ColorInt val edge: Int, @ColorInt val ink: Int, val sign: String) {
@@ -160,4 +171,6 @@ object MarkerIcon {
     }
 
     private const val BLUE = 0xFF0B5CA8.toInt()
+    private const val YELLOW = 0xFFFFC400.toInt()
+    private const val DARK = 0xFF12181D.toInt()
 }

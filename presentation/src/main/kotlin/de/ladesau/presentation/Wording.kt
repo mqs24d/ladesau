@@ -157,8 +157,10 @@ public object Wording {
      * Preis in der Liste im Auto, wo jede Zeile jederzeit abgeschnitten werden kann. Deshalb steht alles, was den
      * Preis einschränkt, schon davor: „bis 0,89 €" bei einer Spanne, „evtl." bei jedem Vorbehalt. Der Grund folgt dahinter.
      */
-    public fun priceShort(price: StationPrice): String {
-        val comparison = price.uniform ?: return PRICE_VARIES
+    public fun priceShort(price: StationPrice): String = price.uniform?.let(::comparisonShort) ?: PRICE_VARIES
+
+    /** Wie [priceShort], für einen einzelnen Ladepunkt. */
+    public fun comparisonShort(comparison: PriceComparison): String {
         val cheapest = comparison.cheapest ?: return PRICE_UNKNOWN
         val range = cheapest.price.perKwh
         val amount = listOfNotNull(
