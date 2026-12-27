@@ -2,7 +2,6 @@ package de.ladesau.ui.phone
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,9 +12,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -37,20 +34,15 @@ internal fun StationDetail(
 ) {
     val price = tariffs.priceAt(nearby)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
+    Page(onBack) { insets ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(insets),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PAGE_PADDING,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("Zurück") }
-                    Text(
-                        Wording.title(nearby.station),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Title(Wording.title(nearby.station))
                     Text("${Wording.town(nearby.station)} · ${Wording.distance(nearby.distance)} ${Wording.asTheCrowFlies(isElsewhere)}", color = muted)
                     Text(Wording.availability(nearby.availability), style = MaterialTheme.typography.titleLarge)
                     Button(onClick = onNavigate, modifier = Modifier.fillMaxWidth()) { Text("Navigation starten") }

@@ -18,13 +18,13 @@ import de.ladesau.presentation.MyTariffsState
 import de.ladesau.presentation.NearbyState
 import de.ladesau.presentation.Wording
 import de.ladesau.ui.phone.PageTrail.Menu
-import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -74,7 +74,7 @@ class SettingsMenuTest {
         compose.onNodeWithText("Nord, Süd").assertIsDisplayed()
         compose.onNodeWithText("Meine Tarife").performClick()
         compose.onNodeWithText("Bevorzugte Betreiber").performClick()
-        compose.onNodeWithText("Zurück").performClick()
+        compose.onNodeWithContentDescription("Zurück").performClick()
         compose.runOnIdle {
             assertEquals(listOf(Menu.TARIFFS, Menu.PREFERRED_OPERATORS), opened)
             assertEquals(true, isBack)

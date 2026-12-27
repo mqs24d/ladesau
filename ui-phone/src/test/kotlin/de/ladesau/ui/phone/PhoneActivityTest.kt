@@ -10,7 +10,6 @@ import androidx.compose.ui.test.performClick
 import de.ladesau.domain.model.*
 import de.ladesau.domain.port.*
 import de.ladesau.presentation.*
-import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -18,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = PhoneActivityTest.TestApplication::class)
@@ -78,7 +78,7 @@ class PhoneActivityTest {
         compose.onNodeWithText("Navigation starten").assertIsDisplayed()
         refresh(isReported = true)
         waitFor("1 von 1 frei")
-        compose.onNodeWithText("Zurück").performClick()
+        compose.onNodeWithContentDescription("Zurück").performClick()
         waitFor("Aktualisieren")
         refresh(isReported = false)
         refresh(isReported = true)

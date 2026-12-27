@@ -12,16 +12,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ladesau.domain.model.OperatorFilter
 import de.ladesau.domain.model.PreferredOperators
@@ -84,17 +80,11 @@ private fun OperatorPage(
 ) {
     // Gewählte Betreiber ohne Station im Umkreis bleiben sichtbar, sonst ließen sie sich hier nicht abwählen.
     val elsewhere = chosen.filter { name -> inReach.orEmpty().none { it.name.equals(name, ignoreCase = true) } }.sorted()
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(insets), contentPadding = PaddingValues(16.dp)) {
+    Page(onBack) { insets ->
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(insets), contentPadding = PAGE_PADDING) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("Zurück") }
-                    Text(
-                        title,
-                        modifier = Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Title(title)
                     Text(explanation, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(
                         onClick = onReset,

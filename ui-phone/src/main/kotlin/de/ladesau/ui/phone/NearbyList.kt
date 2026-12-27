@@ -17,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -103,7 +104,7 @@ internal fun Header(state: NearbyState, preferences: Preferences, view: NearbyVi
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Ladesau", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Title("Ladesau", MaterialTheme.typography.headlineMedium)
                 state.overview?.let {
                     Text(Wording.takenAt(it.takenAt), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -119,6 +120,7 @@ internal fun Header(state: NearbyState, preferences: Preferences, view: NearbyVi
                     selected = preferences.need.minPower == power,
                     onClick = { actions.changeNeed(preferences.need.copy(minPower = power)) },
                     label = { Text(label) },
+                    border = chipBorder(preferences.need.minPower == power),
                 )
             }
             FilterChip(
@@ -126,6 +128,7 @@ internal fun Header(state: NearbyState, preferences: Preferences, view: NearbyVi
                 onClick = { actions.goTo(Menu.OPERATOR_FILTER) },
                 enabled = state.overview != null,
                 label = { Text(Wording.operatorFilter(preferences.operatorFilter)) },
+                border = chipBorder(preferences.operatorFilter.isActive, state.overview != null),
             )
         }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -139,6 +142,11 @@ internal fun Header(state: NearbyState, preferences: Preferences, view: NearbyVi
         }
     }
 }
+
+/** Kräftiger als die Vorgabe, deren Rand auf unserem Grund kaum zu sehen ist. */
+@Composable
+private fun chipBorder(isSelected: Boolean, isEnabled: Boolean = true) =
+    FilterChipDefaults.filterChipBorder(isEnabled, isSelected, borderColor = MaterialTheme.colorScheme.outline)
 
 @Composable
 internal fun ProblemCard(problem: Problem, onAskForLocation: () -> Unit) {

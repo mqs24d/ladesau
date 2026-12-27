@@ -8,6 +8,7 @@ import androidx.car.app.HostException
 import androidx.car.app.Screen
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Header
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Pane
@@ -15,6 +16,7 @@ import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.MapWithContentTemplate
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.lifecycleScope
 import de.ladesau.domain.model.Station
 import de.ladesau.domain.model.StationId
@@ -71,7 +73,8 @@ internal class StationScreen(
         rows(station, tariffs.state.value.priceAt(station), limit, besideMap).forEach { line ->
             pane.addRow(Row.Builder().setTitle(line.title).apply { line.texts.forEach(::addText) }.build())
         }
-        pane.addAction(Action.Builder().setTitle("Navigation").setOnClickListener { navigateTo(station.station) }.build())
+        val icon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_navigation)).build()
+        pane.addAction(Action.Builder().setTitle("Navigation").setIcon(icon).setOnClickListener { navigateTo(station.station) }.build())
         if (besideMap) {
             mapAround(station, state)?.let(showOnMap)
             val header = Header.Builder().setTitle(Wording.title(station.station)).setStartHeaderAction(Action.BACK).build()
