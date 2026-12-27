@@ -17,6 +17,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -27,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ladesau.domain.model.ChargingNeed
@@ -57,6 +60,7 @@ internal fun NearbyList(
     onView: (NearbyView) -> Unit,
     onTariffs: () -> Unit,
     onOperators: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         LazyColumn(
@@ -64,7 +68,7 @@ internal fun NearbyList(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header(state, NearbyView.LIST, onView, onNeed, onOperators, onRefresh) }
+            item { Header(state, NearbyView.LIST, onView, onNeed, onOperators, onRefresh, onSettings) }
             if (isElsewhere) item { ElsewhereNote(onBackToMe) }
             Wording.wayToTariffs(tariffs)?.let { item { TariffsButton(it, onTariffs) } }
             state.problem?.let { problem -> item { ProblemCard(problem, onAskForLocation) } }
@@ -108,6 +112,7 @@ internal fun Header(
     onNeed: (ChargingNeed) -> Unit,
     onOperators: () -> Unit,
     onRefresh: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -120,6 +125,7 @@ internal fun Header(
             TextButton(onClick = onRefresh, enabled = !state.isRefreshing) {
                 Text(if (state.isRefreshing) "Lädt …" else "Aktualisieren")
             }
+            IconButton(onClick = onSettings) { Icon(painterResource(R.drawable.ic_settings), contentDescription = Wording.SETTINGS) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             POWER_CHOICES.forEach { (label, power) ->

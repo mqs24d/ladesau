@@ -17,6 +17,7 @@ class LadesauApplication : Application(), NearbyStationsProvider, StationSearchP
             stationSource = OcpdbStationSource(),
             positionSource = AndroidPositionSource(this),
             operatorFilterStore = AndroidOperatorFilterStore(this),
+            preferredOperatorsStore = AndroidPreferredOperatorsStore(this),
         )
     }
 

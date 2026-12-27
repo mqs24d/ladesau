@@ -57,7 +57,12 @@ class NearbyStationsTest {
         override suspend fun load() = savedFilter
         override fun save(filter: OperatorFilter) { savedFilter = filter }
     }
-    private val nearby = NearbyStations(source, { position }.let { get -> object : PositionSource { override suspend fun currentPosition() = get() } }, filterStore, clock)
+    private var savedPreferred = PreferredOperators.NONE
+    private val preferredStore = object : PreferredOperatorsStore {
+        override suspend fun load() = savedPreferred
+        override fun save(preferred: PreferredOperators) { savedPreferred = preferred }
+    }
+    private val nearby = NearbyStations(source, { position }.let { get -> object : PositionSource { override suspend fun currentPosition() = get() } }, filterStore, preferredStore, clock)
 
     @Test fun `zwei Oberflächen lösen nur einen Abruf aus`() = runTest {
         nearby.refresh()
@@ -175,6 +180,51 @@ class NearbyStationsTest {
         assertTrue(nearby.state.value.overview!!.stations.isEmpty())
         nearby.changeOperatorFilter(OperatorFilter.ALL)
         assertEquals(1, nearby.state.value.overview!!.stations.size)
+    }
+
+    /** Eine zweite, freie Station von „Muster", rund 1,1 km weiter weg als die freie von „EWE Go". */
+    private fun freeAtBoth() {
+        registered = listOf(
+            pfalzwerke.copy(
+                operator = Operator("Muster AG"), position = GeoPoint(53.15, 8.21),
+                chargePoints = pfalzwerke.chargePoints.map { it.copy(status = StatusReport(PointState.Free, since)) },
+            ),
+        )
+        nearby.changeNeed(ChargingNeed.DEFAULT.copy(minPower = Power(0)))
+    }
+    private fun recommended() = nearby.state.value.overview!!.recommendation?.station?.station?.id?.value
+
+    @Test fun `gespeicherte bevorzugte Betreiber gelten nach einem Neustart`() = runTest {
+        freeAtBoth()
+        savedPreferred = PreferredOperators(setOf("Muster"))
+        nearby.refresh()
+        assertEquals("R", recommended())
+        assertEquals(listOf("1", "R"), shown())
+    }
+
+    @Test fun `bevorzugen wirkt ohne neuen Abruf, bleibt gespeichert und übersteht den nächsten`() = runTest {
+        freeAtBoth()
+        nearby.refresh()
+        assertEquals("1", recommended())
+        val before = calls
+        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        assertEquals("R", recommended())
+        assertEquals(before, calls)
+        assertEquals(setOf("Muster"), savedPreferred.names)
+        nearby.refresh(force = true)
+        assertEquals("R", recommended())
+    }
+
+    @Test fun `bevorzugen während eines Abrufs geht nicht verloren`() = runTest {
+        freeAtBoth()
+        nearby.refresh()
+        gate = CompletableDeferred()
+        val running = launch { nearby.refresh(force = true) }
+        testScheduler.runCurrent()
+        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        gate!!.complete(Unit)
+        running.join()
+        assertEquals("R", recommended())
     }
 
     @Test fun `Filterwechsel während eines Abrufs geht nicht verloren`() = runTest {

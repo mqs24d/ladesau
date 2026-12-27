@@ -4,11 +4,13 @@ import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.OperatorFilter
+import de.ladesau.domain.model.PreferredOperators
 import de.ladesau.domain.model.SearchArea
 import de.ladesau.domain.model.Station
 import de.ladesau.domain.port.OperatorFilterStore
 import de.ladesau.domain.port.PositionResult
 import de.ladesau.domain.port.PositionSource
+import de.ladesau.domain.port.PreferredOperatorsStore
 import de.ladesau.domain.port.StationSnapshot
 import de.ladesau.domain.port.StationSource
 import de.ladesau.domain.port.StationSourceException
@@ -35,6 +37,7 @@ public class NearbyStations(
     private val stationSource: StationSource,
     private val positionSource: PositionSource,
     private val operatorFilterStore: OperatorFilterStore,
+    private val preferredOperatorsStore: PreferredOperatorsStore,
     private val clock: Clock = Clock.systemUTC(),
 ) {
     /** [snapshot] enthält auch die ergänzten Registerstationen, [live] nur, was die Quelle live meldet. */
@@ -44,6 +47,7 @@ public class NearbyStations(
     @Volatile private var lastSighting: Sighting? = null
     private var lastAttempt: Instant? = null
     @Volatile private var knowsOperatorFilter = false
+    @Volatile private var knowsPreferredOperators = false
     private var registered: List<Station> = emptyList()
 
     private val mutableState = MutableStateFlow(NearbyState())
@@ -67,6 +71,7 @@ public class NearbyStations(
         var completed = false
         try {
             loadOperatorFilter()
+            loadPreferredOperators()
             val problem = load()
             showAssessment { it.copy(problem = problem) }
             // Erst wenn die Live-Daten zu sehen sind: Auf das Register soll niemand warten.
@@ -90,6 +95,13 @@ public class NearbyStations(
         operatorFilterStore.save(filter)
     }
 
+    /** Wirkt sofort auf die Empfehlung und bleibt gespeichert. Zu sehen sind weiter alle. */
+    public fun changePreferredOperators(preferred: PreferredOperators) {
+        knowsPreferredOperators = true
+        change { it.copy(preferredOperators = preferred) }
+        preferredOperatorsStore.save(preferred)
+    }
+
     private fun change(change: (NearbyState) -> NearbyState): Unit = mutableState.update {
         val changed = change(it)
         changed.copy(overview = assess(changed), position = lastSighting?.position)
@@ -102,6 +114,14 @@ public class NearbyStations(
         // Was du inzwischen selbst gewählt hast, geht vor.
         mutableState.update { if (knowsOperatorFilter) it else it.copy(operatorFilter = filter) }
         knowsOperatorFilter = true
+    }
+
+    /** Wie [loadOperatorFilter] vor dem ersten Abruf, damit schon die erste Empfehlung stimmt. */
+    private suspend fun loadPreferredOperators() {
+        if (knowsPreferredOperators) return
+        val preferred = preferredOperatorsStore.load()
+        mutableState.update { if (knowsPreferredOperators) it else it.copy(preferredOperators = preferred) }
+        knowsPreferredOperators = true
     }
 
     private suspend fun load(): Problem? {
@@ -159,13 +179,16 @@ public class NearbyStations(
         val before = mutableState.value
         val overview = withContext(Dispatchers.Default) { assess(before) }
         mutableState.update {
-            val isSameChoice = it.need == before.need && it.operatorFilter == before.operatorFilter
+            val isSameChoice = it.need == before.need && it.operatorFilter == before.operatorFilter &&
+                it.preferredOperators == before.preferredOperators
             change(it).copy(overview = if (isSameChoice) overview else assess(it), position = lastSighting?.position)
         }
     }
 
     private fun assess(state: NearbyState): NearbyOverview? =
-        lastSighting?.let { NearbyOverview.of(it.snapshot, it.position, state.need, clock.instant(), state.operatorFilter) }
+        lastSighting?.let {
+            NearbyOverview.of(it.snapshot, it.position, state.need, clock.instant(), state.operatorFilter, state.preferredOperators)
+        }
 
     private companion object {
         val NEAR_RADIUS: Distance = Distance(5_000.0)
@@ -184,6 +207,7 @@ public interface NearbyStationsProvider {
 public data class NearbyState(
     val need: ChargingNeed = ChargingNeed.DEFAULT,
     val operatorFilter: OperatorFilter = OperatorFilter.ALL,
+    val preferredOperators: PreferredOperators = PreferredOperators.NONE,
     val overview: NearbyOverview? = null,
     /** Dein Ort, auf den sich [overview] bezieht. */
     val position: GeoPoint? = null,

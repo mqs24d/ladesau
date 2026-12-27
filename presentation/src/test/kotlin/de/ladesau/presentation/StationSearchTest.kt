@@ -38,10 +38,15 @@ class StationSearchTest {
         override suspend fun load() = OperatorFilter.ALL
         override fun save(filter: OperatorFilter) { saved += filter }
     }
+    private val savedPreferred = mutableListOf<PreferredOperators>()
+    private val preferredStore = object : PreferredOperatorsStore {
+        override suspend fun load() = PreferredOperators.NONE
+        override fun save(preferred: PreferredOperators) { savedPreferred += preferred }
+    }
     private val position = object : PositionSource {
         override suspend fun currentPosition() = PositionResult.Found(home)
     }
-    private val around = NearbyStations(aroundSource, position, store, clock)
+    private val around = NearbyStations(aroundSource, position, store, preferredStore, clock)
     private val search = StationSearch(around, elsewhereSource, clock)
     private fun stations(state: NearbyState) = state.overview!!.stations.map { it.station.position }
 
@@ -99,6 +104,19 @@ class StationSearchTest {
         assertEquals(listOf(filter), saved)
         search.searchAt(further)
         assertEquals(filter, search.current.nearby.operatorFilter)
+    }
+
+    @Test fun `bevorzugte Betreiber gelten an beiden Orten, gespeichert wird einmal`() = runTest {
+        around.refresh()
+        search.searchAt(away)
+        search.refresh()
+        val preferred = PreferredOperators(setOf("Muster"))
+        search.changePreferredOperators(preferred)
+        assertEquals(preferred, search.current.nearby.overview!!.preferredOperators)
+        assertEquals(preferred, around.state.value.overview!!.preferredOperators)
+        assertEquals(listOf(preferred), savedPreferred)
+        search.searchAt(further)
+        assertEquals(preferred, search.current.nearby.preferredOperators)
     }
 
     @Test fun `angeboten wird die Suche erst ein gutes Stück neben der Mitte`() = runTest {

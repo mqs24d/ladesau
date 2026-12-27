@@ -44,6 +44,7 @@ Operator                Station                   ChargePoint             Connec
 | Lage im Umkreis | `NearbyOverview` | alle Stationen in der Nähe und höchstens eine Empfehlung |
 | Suchort | `SearchState.place` | Stelle, die du auf der Karte wählst, um dort statt um dich herum zu suchen. Entfernungen und Empfehlung gelten dann ab dort. |
 | Betreiberfilter | `OperatorFilter` | Nur Stationen dieser Betreiber willst du sehen. Eine Vorliebe, deshalb getrennt vom Ladebedarf, der beschreibt, was ein Ladepunkt können muss. |
+| Bevorzugte Betreiber | `PreferredOperators` | Ist bei ihnen etwas frei, werden sie zuerst empfohlen. Anders als der Betreiberfilter blenden sie niemanden aus. |
 | Ladesau 🐷 | `PointAssessment.Occupied.Overstay` | Belegung an einem Schnelllader, die deutlich länger dauert, als das Laden dort brauchen sollte. Gemeint ist die Belegung, nicht die Person. „Overstay" ist das übliche englische Wort für zu langes Stehen an der Säule. |
 
 ### Tarife und Preise
@@ -71,6 +72,8 @@ Operator                Station                   ChargePoint             Connec
 
 - **Kein Preis und „Preis unbekannt":** Ohne gewählten Tarif steht nirgends ein Preis, auch kein unbekannter. „Preis unbekannt" heißt: Du hast Tarife gewählt, aber für diese Säule lässt sich keiner bestimmen.
 
+- **Betreiberfilter und bevorzugte Betreiber:** Der Filter entscheidet, was du siehst, die Vorliebe nur, was empfohlen wird. Der Filter wirkt zuerst: Einen ausgeblendeten Betreiber empfehlen wir nie, auch keinen bevorzugten.
+
 ## 2. Bausteine
 
 ```
@@ -93,13 +96,13 @@ Operator                Station                   ChargePoint             Connec
 | `domain` | Begriffe (`model`), Regeln (`rules`), Anschlüsse nach außen (`port`) | nichts | nein |
 | `source-ocpdb` | holt OCPDB-Daten und übersetzt sie in unsere Begriffe | `domain` | nein |
 | `source-tariffs` | liest die mitgelieferte Tarifliste (`tariffs.json`) | `domain` | nein |
-| `presentation` | hält die Lage um dich herum und am Suchort, den Betreiberfilter und deine Tarifauswahl, enthält alle gemeinsamen Formulierungen | `domain` | nein |
+| `presentation` | hält die Lage um dich herum und am Suchort, den Betreiberfilter, die bevorzugten Betreiber und deine Tarifauswahl, enthält alle gemeinsamen Formulierungen | `domain` | nein |
 | `ui-map` | Karte mit Markierungen, eigenem Standort und Quellenangabe; einziger Ort, der MapLibre und den Kartenanbieter kennt | `presentation` | ja |
 | `ui-phone` | Handy-Oberfläche mit Compose | `presentation`, `ui-map` | ja |
 | `ui-car` | Android-Auto-Oberfläche | `presentation`, `ui-map` | ja |
-| `app` | verbindet die Bausteine, liefert den Standort, speichert Tarifauswahl und Betreiberfilter | alle | ja |
+| `app` | verbindet die Bausteine, liefert den Standort, speichert Tarifauswahl, Betreiberfilter und bevorzugte Betreiber | alle | ja |
 
-**Die Noppen** sind `StationSource`, `PositionSource`, `TariffSource`, `TariffChoiceStore` und `OperatorFilterStore`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
+**Die Noppen** sind `StationSource`, `PositionSource`, `TariffSource`, `TariffChoiceStore`, `OperatorFilterStore` und `PreferredOperatorsStore`. Wer sie erfüllt, lässt sich einstecken. Getauscht wird nur in `LadesauApplication`.
 
 ### Regeln
 
@@ -122,7 +125,7 @@ Operator                Station                   ChargePoint             Connec
 ## 3. Festlegungen
 
 - **Eine gemeinsame Instanz** von `NearbyStations` für Handy und Auto: gleicher Stand, keine doppelten Abrufe. Abgerufen wird höchstens alle 45 Sekunden, außer du aktualisierst selbst.
-- **Suche an anderer Stelle:** Gibt es nur am Handy (`StationSearch`). Der Suchort bekommt eine eigene Instanz von `NearbyStations` und eine eigene Quelle, das Auto zeigt deshalb weiter deine Umgebung. Leistung und Betreiberfilter gelten für beide. Aktuell gehalten wird am Handy nur, was gerade zu sehen ist. „Hier suchen" erscheint, wenn du die Karte selbst verschoben hast und ihre Mitte um mehr als ein Viertel des geladenen Umkreises vom Suchort oder von dir entfernt ist. „Mein Umkreis", „Zurück" und ein frischer Start der App führen wieder zu dir.
+- **Suche an anderer Stelle:** Gibt es nur am Handy (`StationSearch`). Der Suchort bekommt eine eigene Instanz von `NearbyStations` und eine eigene Quelle, das Auto zeigt deshalb weiter deine Umgebung. Leistung, Betreiberfilter und bevorzugte Betreiber gelten für beide. Aktuell gehalten wird am Handy nur, was gerade zu sehen ist. „Hier suchen" erscheint, wenn du die Karte selbst verschoben hast und ihre Mitte um mehr als ein Viertel des geladenen Umkreises vom Suchort oder von dir entfernt ist. „Mein Umkreis", „Zurück" und ein frischer Start der App führen wieder zu dir.
 - **Erst nah, dann weit:** Beim ersten Abruf kommt zuerst der Umkreis von 5 km, danach bis zu 20 km. So steht schnell etwas auf dem Autodisplay.
 - **Laden und nachtragen:** OCPDB braucht für einen ganzen Umkreis Sekunden, für Änderungen Bruchteile. `source-ocpdb` lädt deshalb einmal vollständig und fragt danach nur Änderungen ab. Neu geladen wird nach einem Ortswechsel und spätestens nach 15 Minuten.
 - **Register ergänzt, stört nie:** Das Ladesäulenregister wird erst geladen, wenn die Live-Liste schon steht, und bleibt bis zu 24 Stunden im Arbeitsspeicher. Neu geladen wird nach einem Ortswechsel, nach einem Fehlschlag frühestens nach fünf Minuten. Ein Ausfall ist kein Problem, das die Oberfläche meldet.
@@ -139,7 +142,7 @@ Operator                Station                   ChargePoint             Connec
 - **Ab wann es eine Ladesau ist:** Ladepunkte ab 150 kW nach 60 Minuten, von 50 bis 149 kW nach 90 Minuten, darunter oder bei unbekannter Leistung nie. Ohne gemeldeten Beginn, bei reservierten Punkten und bei stehengebliebenen Quellen gibt es keine. Ist unser eigener Stand älter als fünf Minuten, auch nicht: Sonst würde im Funkloch allein durch Warten eine daraus. Die Werte sind gesetzt, nicht gemessen.
 - **Unplausible Belegung:** Eine Ladesau zählt als belegt. Dauert eine Belegung am Schnelllader über 24 Stunden, ist sie unklar, denn dann hängt fast sicher die Meldung.
 - **Wo die Ladesau steht:** Am Ladepunkt immer. In Liste und Karte nur, wenn an der Station nichts Passendes frei ist (`NearbyStation.longestOverstay`). Im Text steht das Schwein nie ohne Dauer. Die Liste im Auto kürzt auf „🐷 1 Std. 50 min" und stellt es in die erste Textzeile: Während der Fahrt kürzt Android Auto jeden Text nach einer Zeile, und „🐷 Ladesau seit 1 Std. 50 min" verlöre genau die Dauer. Auf der Karte sitzt es an der Ecke der Markierung, die Dauer steht in Liste und Details. Googles Listenkarte vor Car-API 7 kann es nicht zeigen, dort steht es nur im Text.
-- **Reihenfolge im Auto:** Im Stand ändern automatische Updates nur Texte. Neu sortiert wird nach 5 km Fahrt, wenn du an der ersten Station vorbei bist oder sie wegfällt, um Lücken zu füllen und einmal, wenn der erste Abruf samt Register fertig ist (`PinnedOrder`).
+- **Reihenfolge im Auto:** Im Stand ändern automatische Updates nur Texte. Neu sortiert wird nach 5 km Fahrt, wenn du an der ersten Station vorbei bist oder sie wegfällt, wenn du am Handy andere Betreiber bevorzugst, um Lücken zu füllen und einmal, wenn der erste Abruf samt Register fertig ist (`PinnedOrder`).
 - **Vorbei** heißt: Die Station ist über 1 km weg und du entfernst dich von ihr (`DrivenTrack`). Sie rückt im Auto ganz ans Ende und wird dort nicht mehr empfohlen.
 - **Schrittgrenze:** Android Auto erlaubt fünf Schritte. Meldet es freie Aktualisierungen (`isAppDrivenRefreshEnabled`), zählt neu sortieren nicht dazu. Sonst füllt und ordnet sich die Liste nur einmal, wenn der erste Abruf samt Register fertig ist, und ändert sich insgesamt höchstens zweimal von allein. So bleibt mindestens eine Sortierung für die Fahrt. Danach bittet sie mit „Aktualisieren ↻" um einen Druck auf die Schaltfläche. Der kostet nie einen Schritt: Neben der eigenen Karte führt er ohne freie Aktualisierung kurz über `RefreshScreen`, denn nach einem „Zurück" darf die Liste beliebig anders aussehen.
 - **Eigene oder fremde Säule:** Das entscheidet nur das Betreiberkürzel, nie der Betreibername. Ohne Kürzel, etwa bei Ersatzkennungen aus dem Register, ist der Preis unbekannt.
@@ -147,6 +150,8 @@ Operator                Station                   ChargePoint             Connec
 - **Tarife getrennt von Stationen:** `MyTariffs` ist wie `NearbyStations` eine gemeinsame Instanz für Handy und Auto, aber unabhängig davon. Ist die Tarifliste unbrauchbar, fehlen nur die Preise. Die Empfehlung kennt keine Preise.
 - **Tarifauswahl:** gibt es nur am Handy, vorausgewählt ist nichts. Sie liegt in den Einstellungen der App und ist von Sicherung und Geräteübertragung ausgenommen.
 - **Betreiberfilter:** Ohne Auswahl sind alle zu sehen, sonst nur die gewählten, in Liste, Karte, Empfehlung und Auto. Ändern lässt er sich nur am Handy, gespeichert wird er wie die Tarifauswahl. Verglichen wird der angezeigte Kurzname (`Operator.shortName`) ohne Groß- und Kleinschreibung. Führen Quellen denselben Betreiber unter verschiedenen Namen, stehen beide zur Wahl.
+- **Bevorzugte Betreiber:** Empfohlen wird die nächste freie Station eines bevorzugten Betreibers, wenn sie höchstens 5 km weiter entfernt ist als die nächste freie überhaupt (`Recommendation.MAX_DETOUR`, Luftlinie, genau 5 km zählt noch), sonst die nächste freie. Die übrige Reihenfolge bleibt nach Entfernung. Im Auto gilt dieselbe Regel, für die erste Zeile aber nur unter den Stationen, die noch vor dir liegen (`NearbyOverview.recommendationAmong`). So kennt `PinnedOrder` nur die Fahrtrichtung, die Vorliebe bleibt in `domain`. Gewählt, verglichen und gespeichert wird wie beim Betreiberfilter.
+- **Einstellungsmenü:** Der feste Ort am Handy für Tarife und bevorzugte Betreiber, erreichbar über den Knopf oben in Liste und Karte. Der Betreiberfilter bleibt als schneller Filter über der Liste. „Tarife wählen, um Preise zu sehen" steht in Liste und Details nur, solange kein Tarif gewählt ist. Die Leistungsstufe wird nicht gespeichert.
 - **Verschiedene Ladepunkte:** Ergeben die passenden Ladepunkte einer Station nicht denselben Vergleich, steht in der Liste „Preis je nach Ladepunkt" und in den Details der Preis an jedem Punkt. Im Auto gilt das, solange alle Punkte einzeln Platz haben.
 - **Preis in der Liste im Auto:** Er steht in der zweiten Textzeile, nie im Titel. Gekürzt wird immer hinten, deshalb steht alles Einschränkende vor der Zahl: „bis 0,89 €" bei einer Spanne, „evtl." bei „falls Partner" oder „evtl. veraltet", der Grund folgt dahinter. Ein sicherer Preis steht vor der Leistung und übersteht so das Kürzen. Trägt die Zeile eine Belegungsdauer oder den Status, kommt der Preis zuletzt.
 - **Preis im Detail im Auto:** Er bekommt eine eigene Zeile, solange dafür kein Ladepunkt weichen muss, sonst steht er unter jedem Punkt.

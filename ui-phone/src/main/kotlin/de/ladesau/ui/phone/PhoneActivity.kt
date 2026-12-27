@@ -52,6 +52,9 @@ class PhoneActivity : ComponentActivity() {
                 val onTariffs = { isChoosingTariffs = true }
                 var isChoosingOperators by rememberSaveable { mutableStateOf(false) }
                 val onOperators = { isChoosingOperators = true }
+                var isInSettings by rememberSaveable { mutableStateOf(false) }
+                val onSettings = { isInSettings = true }
+                var isChoosingPreferred by rememberSaveable { mutableStateOf(false) }
                 var openStationId by rememberSaveable { mutableStateOf<String?>(null) }
                 var view by rememberSaveable { mutableStateOf(NearbyView.LIST) }
                 var camera by rememberSaveable { mutableStateOf<MapCamera?>(null) }
@@ -66,6 +69,12 @@ class PhoneActivity : ComponentActivity() {
                 } else if (isChoosingOperators) {
                     BackHandler { isChoosingOperators = false }
                     OperatorChoice(state, search::changeOperatorFilter, onBack = { isChoosingOperators = false })
+                } else if (isChoosingPreferred) {
+                    BackHandler { isChoosingPreferred = false }
+                    PreferredOperatorChoice(state, search::changePreferredOperators, onBack = { isChoosingPreferred = false })
+                } else if (isInSettings) {
+                    BackHandler { isInSettings = false }
+                    SettingsMenu(tariffs, state.preferredOperators, onTariffs, { isChoosingPreferred = true }, onBack = { isInSettings = false })
                 } else if (open != null) {
                     BackHandler { openStationId = null }
                     StationDetail(open, tariffs, isElsewhere, onBack = { openStationId = null }, onNavigate = { navigateTo(open.station) }, onTariffs)
@@ -76,11 +85,11 @@ class PhoneActivity : ComponentActivity() {
                     when (view) {
                         NearbyView.LIST -> NearbyList(
                             state, isElsewhere, search::backToMe, tariffs, onOpen, search::changeNeed, refresh, onAskForLocation,
-                            { view = it }, onTariffs, onOperators,
+                            { view = it }, onTariffs, onOperators, onSettings,
                         )
                         NearbyView.MAP -> NearbyMapPage(
                             found, camera, { camera = it }, search::searchAt, search::backToMe, onOpen, search::changeNeed, refresh,
-                            onAskForLocation, { view = it }, onOperators,
+                            onAskForLocation, { view = it }, onOperators, onSettings,
                         )
                     }
                 }
