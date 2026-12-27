@@ -76,7 +76,7 @@ class OcpdbDeliveriesTest {
 
     private val unknown = StatusReport(PointState.NotReported, null)
 
-    @Test fun `stehengebliebene Quelle gilt als nicht gemeldet, kommt nach hinten und wird nie empfohlen`() = runTest {
+    @Test fun `stehengebliebene Quelle gilt als nicht gemeldet und wird nie empfohlen`() = runTest {
         delivered += mapOf("datex2_enbw" to minutesAgo(300), "datex2_ewe" to now)
         locations = listOf(
             location("datex2_enbw", evse("DEEBWE1", minutesAgo(301)), evse("DEEBWE2", minutesAgo(301), "CHARGING")),
@@ -87,8 +87,8 @@ class OcpdbDeliveriesTest {
         assertEquals("Auch keine Belegung", unknown, snapshot.status("DEEBWE2"))
 
         val overview = snapshot.overview()
-        assertEquals(listOf("EWE Go", "EnBW"), overview.stations.map { it.station.operator.name })
-        assertFalse(overview.stations.last().availability.isKnown)
+        assertEquals(listOf("EnBW", "EWE Go"), overview.stations.map { it.station.operator.name })
+        assertFalse(overview.stations.first().availability.isKnown)
         assertNull(overview.recommendation)
     }
 

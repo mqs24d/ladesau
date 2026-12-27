@@ -12,7 +12,8 @@ import de.ladesau.domain.rules.NearbyStation
  *
  * Erlaubt Android Auto freie Aktualisierungen, rücken auch bei jeder Lücke Stationen nach.
  * Sonst zählen neue Zeilentitel als einer von fünf Schritten. Dann füllt sich die Liste nur einmal
- * auf, sobald der Abruf fertig ist, und ändert sich höchstens [MAX_COUNTED_CHANGES]-mal von allein.
+ * auf, sobald der Abruf fertig ist. Dabei kommen auch nahe Registerstationen dazu, die zuletzt eintreffen.
+ * Insgesamt ändert sie sich höchstens [MAX_COUNTED_CHANGES]-mal von allein.
  * Danach bitten wir darum, selbst zu aktualisieren, denn das zählt nie.
  */
 internal class PinnedOrder {
@@ -21,6 +22,7 @@ internal class PinnedOrder {
     private var sortedAt: GeoPoint? = null
     private var countedChanges = 0
     private var hasFilledUp = false
+    private var hasSeenComplete = false
     private var released = false
 
     /** Du hast selbst aktualisiert: Die nächste Reihenfolge ist frei. */
@@ -40,7 +42,10 @@ internal class PinnedOrder {
         val shown = pinned
         val isOutdated = shown != null && isOutdated(shown, overview, position)
         val hasGap = shown != null && hasGap(shown, overview, limit)
-        val fillsUp = hasGap && (refreshIsFree || (isComplete && !hasFilledUp))
+        // Der erste fertige Abruf darf auch eine volle Liste noch einmal ordnen: Erst jetzt ist das Register dabei.
+        val isFirstComplete = isComplete && !hasSeenComplete
+        if (isComplete) hasSeenComplete = true
+        val fillsUp = (hasGap && refreshIsFree) || ((hasGap || isFirstComplete) && isComplete && !hasFilledUp)
         var needsRefresh = false
         if (shown == null || released || isOutdated || fillsUp || shown.size > limit) {
             val sorted = sort(overview, limit)
@@ -49,7 +54,7 @@ internal class PinnedOrder {
             if (isFree || countedChanges < MAX_COUNTED_CHANGES || shown.size > limit) {
                 if (!isFree) {
                     countedChanges++
-                    if (hasGap) hasFilledUp = true
+                    if (fillsUp) hasFilledUp = true
                 }
                 pinned = sorted
                 sortedAt = position
@@ -84,14 +89,23 @@ internal class PinnedOrder {
             !overview.stations.ids().containsAll(shown.ids())
 
     /**
-     * Empfehlung zuerst, dann wie in [NearbyOverview]: nach Entfernung, Unbekanntes dahinter.
-     * Was hinter dir liegt, kommt ganz ans Ende (die Sortierung ist stabil).
+     * Empfehlung zuerst, liegt sie schon hinter dir, die nächste freie Station vor dir. Dann wie in [NearbyOverview]
+     * nach Entfernung. Was hinter dir liegt, kommt ganz ans Ende (die Sortierung ist stabil).
+     *
+     * Reichen die Zeilen nicht, verdrängen Stationen ohne bekannten Status höchstens [MAX_UNKNOWN] andere,
+     * die noch vor dir liegen. Zeilen, die sonst leer blieben, dürfen sie alle füllen.
      */
     private fun sort(overview: NearbyOverview, limit: Int): List<NearbyStation> {
-        val recommended = overview.recommendation?.station?.station?.id
-        return overview.stations
-            .sortedWith(compareBy({ track.hasPassed(it) }, { it.station.id != recommended }))
-            .take(limit)
+        val first = overview.recommendation?.let { advice ->
+            if (track.hasPassed(advice.station)) overview.stations.find { it.availability.free > 0 && !track.hasPassed(it) } else advice.station
+        }
+        val sorted = overview.stations
+            .sortedWith(compareBy({ track.hasPassed(it) }, { it != first }))
+        val surplus = sorted.filter { !it.availability.isKnown }.drop(MAX_UNKNOWN).ids().toSet()
+        val chosen = sorted
+            .sortedWith(compareBy({ track.hasPassed(it) }, { it.station.id in surplus }))
+            .take(limit).ids().toSet()
+        return sorted.filter { it.station.id in chosen }
     }
 
     private fun List<NearbyStation>.ids() = map { it.station.id }
@@ -99,6 +113,9 @@ internal class PinnedOrder {
     companion object {
         /** Auf der Autobahn gut zwei, auf der Landstraße vier Minuten: selten genug, um nicht abzulenken. */
         val RESORT_AFTER = Distance(5_000.0)
+
+        /** Genug für die Säule um die Ecke, ohne dass freie Stationen fehlen. */
+        const val MAX_UNKNOWN = 2
 
         /** Von fünf Schritten bleiben so drei: eine Meldung vorab, die erste Liste und die Stationsansicht. */
         const val MAX_COUNTED_CHANGES = 2

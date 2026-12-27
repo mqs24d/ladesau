@@ -42,6 +42,11 @@ class NearbyMapTest {
         assertEquals(listOf("s7"), content.markers.filter { it.isRecommended }.map { it.station.value })
     }
 
+    @Test fun `Stationen ohne bekannten Status verdecken auf der Karte keine andere`() {
+        val content = mapContent(around(overview(PointState.NotReported, PointState.OutOfService, PointState.Free)))!!
+        assertEquals(listOf("s2", "s1", "s0"), content.markers.map { it.station.value })
+    }
+
     @Test fun `beim Öffnen sind du, die Empfehlung und die nächsten Stationen im Bild`() {
         val states = List(9) { if (it == 7) PointState.Free else PointState.OutOfService }
         val content = mapContent(around(overview(*states.toTypedArray())))!!

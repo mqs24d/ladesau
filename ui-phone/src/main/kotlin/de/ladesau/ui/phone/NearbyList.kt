@@ -1,5 +1,6 @@
 package de.ladesau.ui.phone
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -162,12 +163,20 @@ internal fun ProblemCard(problem: Problem, onAskForLocation: () -> Unit) {
 @Composable
 private fun StationCard(nearby: NearbyStation, tariffs: MyTariffsState, label: String?, onOpen: (StationId) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // Blasser heißt: ohne weiße Fläche und in der gedämpften Textfarbe, die auch auf dem Hintergrund gut lesbar bleibt.
+    val isKnown = nearby.availability.isKnown
     Card(
         onClick = { onOpen(nearby.station.id) },
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (label != null) colors.primaryContainer else colors.surface,
+            containerColor = when {
+                label != null -> colors.primaryContainer
+                isKnown -> colors.surface
+                else -> colors.background
+            },
+            contentColor = if (isKnown) colors.onSurface else colors.onSurfaceVariant,
         ),
+        border = if (isKnown) null else BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             label?.let { Text(it, color = colors.primary, fontWeight = FontWeight.Bold) }

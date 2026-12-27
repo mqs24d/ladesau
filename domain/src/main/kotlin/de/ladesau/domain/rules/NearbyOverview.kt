@@ -13,7 +13,7 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Lage im Umkreis: passende Stationen nach Entfernung, solche ohne bekannten Status dahinter,
+ * Lage im Umkreis: passende Stationen nach Entfernung, auch solche ohne bekannten Status,
  * dazu höchstens eine Empfehlung.
  */
 public data class NearbyOverview(
@@ -41,7 +41,7 @@ public data class NearbyOverview(
                 .mapNotNull { NearbyStation.of(it, position, need, now, isFresh) }
             val stations = suitable
                 .filter { operatorFilter.accepts(it.station.operator) }
-                .sortedWith(compareBy({ !it.availability.isKnown }, { it.distance }))
+                .sortedBy { it.distance }
             return NearbyOverview(
                 stations = stations,
                 recommendation = if (isFresh) recommend(stations) else null,
