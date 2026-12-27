@@ -47,6 +47,7 @@ class MyTariffsTest {
         val tariffs = start().apply { load() }
         assertEquals(emptyList<Tariff>(), tariffs.state.value.mine)
         assertNull(tariffs.state.value.priceAt(station("DE*NOR*E1")))
+        assertEquals("Keine gewählt", Wording.chosenTariffs(tariffs.state.value))
         assertEquals("Tarife wählen, um Preise zu sehen", Wording.wayToTariffs(tariffs.state.value))
     }
 
@@ -54,7 +55,8 @@ class MyTariffsTest {
         start().apply { load(); choose(nord.id, true); choose(sued.id, true) }
         val restarted = start().apply { load() }
         assertEquals(listOf(nord, sued), restarted.state.value.mine)
-        assertEquals("Meine Tarife: Nord, Süd", Wording.wayToTariffs(restarted.state.value))
+        assertEquals("Nord, Süd", Wording.chosenTariffs(restarted.state.value))
+        assertNull("der Hinweis hat sich erledigt", Wording.wayToTariffs(restarted.state.value))
         restarted.choose(nord.id, false)
         assertEquals(listOf(sued), restarted.state.value.mine)
         assertEquals(setOf(sued.id), saved)

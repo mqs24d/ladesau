@@ -92,6 +92,10 @@ class CarScreensTest(private val carApi: Int) {
             override suspend fun load() = OperatorFilter.ALL
             override fun save(filter: OperatorFilter) = Unit
         },
+        object : PreferredOperatorsStore {
+            override suspend fun load() = PreferredOperators.NONE
+            override fun save(preferred: PreferredOperators) = Unit
+        },
     )
 
     /** Erfundene Preise. „Nord" betreibt die Säulen mit `DENOR`, „Süd" hat hier keine eigenen. */
@@ -271,6 +275,65 @@ class CarScreensTest(private val carApi: Int) {
         val row = rows(screen()).single()
         assertTrue(row.title.toString(), row.title.toString().contains("EWE Go"))
         assertTrue(texts(row)[0].startsWith("Hinfahren"))
+    }
+
+    /** Freie Stationen an diesen Kilometern nach Norden, die in [preferred] betreibt „Muster". */
+    private fun freeAt(kilometres: Iterable<Int>, preferred: Set<Int>) {
+        stations = kilometres.map { km ->
+            station("km$km", km / KM_PER_DEGREE, PointState.Free).let {
+                it.copy(address = it.address.copy(street = "km$km"), operator = Operator(if (km in preferred) "Muster" else "EWE Go"))
+            }
+        }
+    }
+
+    @Test fun `ein bevorzugter Betreiber steht beim ersten Aufbau oben, auch wenn er sonst nicht in die Liste passte`() {
+        freeAt(1..10, preferred = setOf(6))
+        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        refresh()
+        val rows = rows(screen())
+        assertEquals(6, kilometre(rows[0]))
+        assertEquals("Hinfahren · 1 frei", texts(rows[0])[0])
+        assertEquals("die anderen bleiben, nach Entfernung", listOf(1, 2, 3), rows.slice(1..3).map(::kilometre))
+        assertEquals(1, rows.count { "Hinfahren" in texts(it)[0] })
+    }
+
+    @Test fun `bevorzugen am Handy ordnet die Liste im Auto sofort neu, auch im Stand`() {
+        freeAt(1..4, preferred = setOf(3))
+        refresh()
+        val screen = screen()
+        assertEquals(listOf(1, 2, 3, 4), rows(screen).map(::kilometre))
+        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        assertEquals(listOf(3, 1, 2, 4), rows(screen).map(::kilometre))
+        assertEquals("Hinfahren · 1 frei", texts(rows(screen)[0])[0])
+    }
+
+    @Test fun `ist die Schrittgrenze erreicht, bittet bevorzugen nur ums Aktualisieren`() {
+        freeAt(1..4, preferred = setOf(3))
+        refresh()
+        val screen = screen()
+        rows(screen)
+        fun prefer(vararg names: String) = nearby.changePreferredOperators(PreferredOperators(names.toSet()))
+        prefer("Muster"); rows(screen)
+        prefer(); rows(screen)
+        prefer("Muster")
+        assertEquals(listOf(1, 2, 3, 4), rows(screen).map(::kilometre))
+        assertEquals("Aktualisieren ↻", texts(rows(screen)[0])[0])
+        pressRefresh(screen)
+        assertEquals(3, kilometre(rows(screen)[0]))
+    }
+
+    @Test fun `die Vorliebe gilt während der Fahrt nur unter den Stationen vor dir`() {
+        freeAt(listOf(2, 8, 13, 17), preferred = setOf(2, 17))
+        nearby.changePreferredOperators(PreferredOperators(setOf("Muster")))
+        val screen = screen(refreshIsFree = true)
+        fun firstAt(km: Double): Int { driveTo(km); return kilometre(rows(screen)[0]) }
+        assertEquals(2, firstAt(0.0))
+        firstAt(2.6)
+        assertEquals("km 2 liegt hinter dir, km 17 ist zu weit", 8, firstAt(4.6))
+        listOf(7.1, 8.4).forEach(::firstAt)
+        // Hinter dir liegt km 8 in 1,6 km, davon ist km 17 mehr als 5 km weiter weg. Vor dir zählt aber erst km 13.
+        assertEquals(17, firstAt(9.6))
+        assertFalse(rows(screen).any { kilometre(it) <= 8 && "Hinfahren" in texts(it)[0] })
     }
 
     @Test fun `ein sicherer Preis übersteht das Kürzen während der Fahrt`() {

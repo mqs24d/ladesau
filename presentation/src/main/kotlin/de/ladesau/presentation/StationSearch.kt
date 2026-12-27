@@ -4,9 +4,11 @@ import de.ladesau.domain.model.ChargingNeed
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.OperatorFilter
+import de.ladesau.domain.model.PreferredOperators
 import de.ladesau.domain.port.OperatorFilterStore
 import de.ladesau.domain.port.PositionResult
 import de.ladesau.domain.port.PositionSource
+import de.ladesau.domain.port.PreferredOperatorsStore
 import de.ladesau.domain.port.StationSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -52,12 +54,13 @@ public class StationSearch(
 
     public suspend fun refresh(): Unit = (elsewhere.value?.stations ?: around).refresh(force = true)
 
-    /** Sucht rund um [place]. Den Abruf startet [keepFresh]. Leistung und Betreiber gelten weiter. */
+    /** Sucht rund um [place]. Den Abruf startet [keepFresh]. Leistung, Betreiberfilter und bevorzugte Betreiber gelten weiter. */
     public fun searchAt(place: GeoPoint) {
         // Immer neu, damit nie Stationen vom vorigen Suchort stehen bleiben.
-        val stations = NearbyStations(elsewhereSource, Fixed(place), NotStored, clock)
+        val stations = NearbyStations(elsewhereSource, Fixed(place), FilterNotStored, PreferenceNotStored, clock)
         stations.changeNeed(around.state.value.need)
         stations.changeOperatorFilter(around.state.value.operatorFilter)
+        stations.changePreferredOperators(around.state.value.preferredOperators)
         elsewhere.value = Elsewhere(place, stations)
     }
 
@@ -75,14 +78,25 @@ public class StationSearch(
         elsewhere.value?.stations?.changeOperatorFilter(filter)
     }
 
+    public fun changePreferredOperators(preferred: PreferredOperators) {
+        around.changePreferredOperators(preferred)
+        elsewhere.value?.stations?.changePreferredOperators(preferred)
+    }
+
     private class Fixed(private val place: GeoPoint) : PositionSource {
         override suspend fun currentPosition(): PositionResult = PositionResult.Found(place)
     }
 
-    /** Gespeichert wird der Filter schon von [around]. */
-    private object NotStored : OperatorFilterStore {
+    /** Gespeichert wird schon von [around]. */
+    private object FilterNotStored : OperatorFilterStore {
         override suspend fun load(): OperatorFilter = OperatorFilter.ALL
         override fun save(filter: OperatorFilter): Unit = Unit
+    }
+
+    /** Wie [FilterNotStored]. */
+    private object PreferenceNotStored : PreferredOperatorsStore {
+        override suspend fun load(): PreferredOperators = PreferredOperators.NONE
+        override fun save(preferred: PreferredOperators): Unit = Unit
     }
 }
 

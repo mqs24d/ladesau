@@ -6,6 +6,7 @@ import de.ladesau.domain.model.Money
 import de.ladesau.domain.model.OperatorFilter
 import de.ladesau.domain.model.PlugType
 import de.ladesau.domain.model.Power
+import de.ladesau.domain.model.PreferredOperators
 import de.ladesau.domain.model.PriceRange
 import de.ladesau.domain.model.Station
 import de.ladesau.domain.model.Tariff
@@ -16,6 +17,7 @@ import de.ladesau.domain.rules.NearbyOverview
 import de.ladesau.domain.rules.NearbyStation
 import de.ladesau.domain.rules.PointAssessment
 import de.ladesau.domain.rules.PriceComparison
+import de.ladesau.domain.rules.Recommendation
 import de.ladesau.domain.rules.StationPrice
 import de.ladesau.domain.rules.TariffPrice
 import java.time.Duration
@@ -209,16 +211,35 @@ public object Wording {
     public fun checkedOn(tariff: Tariff, today: LocalDate = LocalDate.now()): String =
         "Preise geprüft am ${date.format(tariff.check.on)}" + if (tariff.check.isOutdated(today)) ", evtl. veraltet" else ""
 
-    /** Beschriftung des Wegs zur Tarifauswahl. `null`, solange die Tarife noch laden. */
+    /** Hinweis auf die Tarifauswahl, solange es keine Preise gibt. `null`, wenn du Tarife gewählt hast oder sie noch laden. */
     public fun wayToTariffs(tariffs: MyTariffsState): String? = when {
         tariffs.isListBroken -> "Preise sind gerade nicht verfügbar"
         tariffs.available == null -> null
         tariffs.mine.isEmpty() -> "Tarife wählen, um Preise zu sehen"
-        else -> "Meine Tarife: ${tariffs.mine.joinToString(", ") { it.name }}"
+        else -> null
     }
+
+    /** Was im Einstellungsmenü unter „Meine Tarife" steht. */
+    public fun chosenTariffs(tariffs: MyTariffsState): String = when {
+        tariffs.isListBroken -> "Preise sind gerade nicht verfügbar"
+        tariffs.available == null -> "Lädt …"
+        else -> tariffs.mine.joinToString(", ") { it.name }.ifEmpty { NOTHING_CHOSEN }
+    }
+
+    /** Was im Einstellungsmenü unter „Bevorzugte Betreiber" steht. */
+    public fun preferredOperators(preferred: PreferredOperators): String =
+        preferred.names.sorted().joinToString(", ").ifEmpty { NOTHING_CHOSEN }
+
+    public const val SETTINGS: String = "Einstellungen"
+    public val PREFERRED_OPERATORS_EXPLAINED: String =
+        "Ist bei einem bevorzugten Betreiber etwas frei, wird er zuerst empfohlen. Das gilt, solange seine Station höchstens " +
+            "${(Recommendation.MAX_DETOUR.meters / 1_000).roundToInt()} km weiter weg ist als die nächste freie (Luftlinie). " +
+            "Zu sehen bleiben alle. Die Auswahl gilt auch im Auto und bleibt gespeichert."
+    public const val OPERATORS_NOT_LOADED: String = "Die Betreiber in deiner Umgebung erscheinen hier, sobald die Stationen geladen sind."
 
     public const val TARIFF_LIST_BROKEN: String = "Die Tarifliste ist nicht lesbar. Stationen und Status siehst du trotzdem, nur ohne Preise."
     public const val PRICES_WITHOUT_GUARANTEE: String = "Preise ohne Gewähr. Verbindlich ist die App des Anbieters."
+    private const val NOTHING_CHOSEN = "Keine gewählt"
     private const val PRICE_UNKNOWN = "Preis unbekannt"
     private const val PRICE_VARIES = "Preis je nach Ladepunkt"
     private const val PRICE_OUTDATED = "Preis evtl. veraltet"

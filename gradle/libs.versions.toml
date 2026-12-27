@@ -26,6 +26,8 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 car-app = { module = "androidx.car.app:app", version.ref = "car" }
 car-app-projected = { module = "androidx.car.app:app-projected", version.ref = "car" }
 car-app-testing = { module = "androidx.car.app:app-testing", version.ref = "car" }

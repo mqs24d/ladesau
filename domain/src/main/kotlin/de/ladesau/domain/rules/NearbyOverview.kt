@@ -6,6 +6,7 @@ import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
 import de.ladesau.domain.model.OperatorFilter
 import de.ladesau.domain.model.Power
+import de.ladesau.domain.model.PreferredOperators
 import de.ladesau.domain.model.SearchArea
 import de.ladesau.domain.model.Station
 import de.ladesau.domain.port.StationSnapshot
@@ -24,7 +25,12 @@ public data class NearbyOverview(
     val operatorFilter: OperatorFilter,
     /** Alle Betreiber mit passenden Stationen, auch die gerade ausgefilterten: Daraus wählst du. */
     val operators: List<OperatorInReach>,
+    val preferredOperators: PreferredOperators,
 ) {
+    /** Die Empfehlung, wenn nur ein Teil der Stationen in Frage kommt, etwa weil andere schon hinter dir liegen. */
+    public fun recommendationAmong(isEligible: (NearbyStation) -> Boolean): Recommendation? =
+        if (recommendation == null) null else recommend(stations.filter(isEligible), preferredOperators)
+
     public companion object {
         /** Auf älteren Stand gründen wir keine Empfehlung und keine Ladesau mehr. */
         public val MAX_AGE_FOR_ADVICE: Duration = Duration.ofMinutes(5)
@@ -35,6 +41,7 @@ public data class NearbyOverview(
             need: ChargingNeed,
             now: Instant,
             operatorFilter: OperatorFilter = OperatorFilter.ALL,
+            preferredOperators: PreferredOperators = PreferredOperators.NONE,
         ): NearbyOverview {
             val isFresh = Duration.between(snapshot.takenAt, now) <= MAX_AGE_FOR_ADVICE
             val suitable = StationAssembler.assemble(snapshot.stations)
@@ -44,11 +51,12 @@ public data class NearbyOverview(
                 .sortedBy { it.distance }
             return NearbyOverview(
                 stations = stations,
-                recommendation = if (isFresh) recommend(stations) else null,
+                recommendation = if (isFresh) recommend(stations, preferredOperators) else null,
                 coveredArea = snapshot.coveredArea,
                 takenAt = snapshot.takenAt,
                 operatorFilter = operatorFilter,
                 operators = OperatorInReach.of(suitable),
+                preferredOperators = preferredOperators,
             )
         }
     }

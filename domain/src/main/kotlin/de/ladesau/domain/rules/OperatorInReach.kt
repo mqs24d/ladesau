@@ -1,6 +1,6 @@
 package de.ladesau.domain.rules
 
-import de.ladesau.domain.model.OperatorFilter
+import de.ladesau.domain.model.OperatorNames
 
 /** Ein Betreiber, der im Umkreis passende Stationen hat, und wie viele es sind. */
 public data class OperatorInReach(val name: String, val stations: Int) {
@@ -8,7 +8,7 @@ public data class OperatorInReach(val name: String, val stations: Int) {
         /** Alphabetisch. Schreibweisen, die sich nur in Groß- und Kleinschreibung unterscheiden, zählen zusammen. */
         internal fun of(stations: List<NearbyStation>): List<OperatorInReach> =
             stations.map { it.station.operator.shortName }
-                .groupBy(OperatorFilter::key)
+                .groupBy(OperatorNames::key)
                 .toSortedMap()
                 .values
                 .map { spellings ->

@@ -2,13 +2,15 @@ package de.ladesau.ui.car
 
 import de.ladesau.domain.model.Distance
 import de.ladesau.domain.model.GeoPoint
+import de.ladesau.domain.model.PreferredOperators
 import de.ladesau.domain.model.StationId
 import de.ladesau.domain.rules.NearbyOverview
 import de.ladesau.domain.rules.NearbyStation
 
 /**
  * Hält Auswahl und Reihenfolge der Zeilen fest, bis sich neu sortieren lohnt: wenn du selbst
- * aktualisierst, nach [RESORT_AFTER] Fahrt oder wenn die erste Station hinter dir liegt oder wegfällt.
+ * aktualisierst, am Handy andere Betreiber bevorzugst, nach [RESORT_AFTER] Fahrt oder wenn die erste Station
+ * hinter dir liegt oder wegfällt.
  *
  * Erlaubt Android Auto freie Aktualisierungen, rücken auch bei jeder Lücke Stationen nach.
  * Sonst zählen neue Zeilentitel als einer von fünf Schritten. Dann füllt sich die Liste nur einmal
@@ -20,6 +22,7 @@ internal class PinnedOrder {
     private val track = DrivenTrack()
     private var pinned: List<NearbyStation>? = null
     private var sortedAt: GeoPoint? = null
+    private var sortedFor: PreferredOperators? = null
     private var countedChanges = 0
     private var hasFilledUp = false
     private var hasSeenComplete = false
@@ -58,6 +61,7 @@ internal class PinnedOrder {
                 }
                 pinned = sorted
                 sortedAt = position
+                sortedFor = overview.preferredOperators
                 released = false
             } else {
                 needsRefresh = isOutdated
@@ -77,6 +81,7 @@ internal class PinnedOrder {
     }
 
     private fun isOutdated(shown: List<NearbyStation>, overview: NearbyOverview, position: GeoPoint): Boolean {
+        if (overview.preferredOperators != sortedFor) return true
         val drivenFar = sortedAt?.let { it.distanceTo(position) >= RESORT_AFTER } ?: false
         val first = shown.firstOrNull() ?: return drivenFar
         val firstNow = overview.stations.find { it.station.id == first.station.id }
@@ -89,16 +94,14 @@ internal class PinnedOrder {
             !overview.stations.ids().containsAll(shown.ids())
 
     /**
-     * Empfehlung zuerst, liegt sie schon hinter dir, die nächste freie Station vor dir. Dann wie in [NearbyOverview]
+     * Zuerst, was wir unter den Stationen vor dir empfehlen. Dann wie in [NearbyOverview]
      * nach Entfernung. Was hinter dir liegt, kommt ganz ans Ende (die Sortierung ist stabil).
      *
      * Reichen die Zeilen nicht, verdrängen Stationen ohne bekannten Status höchstens [MAX_UNKNOWN] andere,
      * die noch vor dir liegen. Zeilen, die sonst leer blieben, dürfen sie alle füllen.
      */
     private fun sort(overview: NearbyOverview, limit: Int): List<NearbyStation> {
-        val first = overview.recommendation?.let { advice ->
-            if (track.hasPassed(advice.station)) overview.stations.find { it.availability.free > 0 && !track.hasPassed(it) } else advice.station
-        }
+        val first = overview.recommendationAmong { !track.hasPassed(it) }?.station
         val sorted = overview.stations
             .sortedWith(compareBy({ track.hasPassed(it) }, { it != first }))
         val surplus = sorted.filter { !it.availability.isKnown }.drop(MAX_UNKNOWN).ids().toSet()

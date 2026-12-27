@@ -80,6 +80,7 @@ internal fun NearbyMapPage(
     onAskForLocation: () -> Unit,
     onView: (NearbyView) -> Unit,
     onOperators: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val state = search.nearby
     val content = remember(state.overview, search.place, search.ownPosition) { mapContent(search) }
@@ -87,7 +88,7 @@ internal fun NearbyMapPage(
         Column(Modifier.fillMaxSize().padding(insets)) {
             val overview = state.overview
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Header(state, NearbyView.MAP, onView, onNeed, onOperators, onRefresh)
+                Header(state, NearbyView.MAP, onView, onNeed, onOperators, onRefresh, onSettings)
                 state.problem?.let { ProblemCard(it, onAskForLocation) }
                 if (overview?.stations?.isEmpty() == true) Text(Wording.nothingFound(overview))
                 if (content == null && state.problem == null) CircularProgressIndicator(Modifier.padding(16.dp))
